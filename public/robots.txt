@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
 Disallow: /cable
+Disallow: /stats
 
 Sitemap: https://kaboom.philament.club/sitemap.xml

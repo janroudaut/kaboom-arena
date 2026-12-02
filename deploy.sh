@@ -15,7 +15,6 @@ rsync -az --delete --exclude=.git --exclude=/log --exclude=/tmp --exclude=/confi
 ssh "$SERVER" bash -s <<REMOTE_SCRIPT
 set -euo pipefail
 [[ -f /opt/kaboom.env ]] || { umask 077; echo "SECRET_KEY_BASE=\$(openssl rand -hex 64)" > /opt/kaboom.env; }
-grep -q ^ADMIN_PASSWORD= /opt/kaboom.env || echo "ADMIN_PASSWORD=\$(openssl rand -hex 12)" >> /opt/kaboom.env
 docker build -q -t kaboom:latest $REMOTE
 
 docker rm -f kaboom-web >/dev/null 2>&1 || true

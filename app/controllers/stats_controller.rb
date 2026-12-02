@@ -1,8 +1,5 @@
-class AdminController < ApplicationController
-  include ActionController::HttpAuthentication::Basic::ControllerMethods
+class StatsController < ApplicationController
   include ERB::Util
-
-  before_action :guard
 
   def show
     data = { live: RoomChannel::REGISTRY.summary.merge(connections: ApplicationCable::Connection.open_count),
@@ -13,15 +10,6 @@ class AdminController < ApplicationController
   end
 
   private
-
-  def guard
-    pass = ENV["ADMIN_PASSWORD"].to_s
-    return head(:not_found) if pass.empty?
-
-    authenticate_or_request_with_http_basic("Kaboom admin") do |_, given|
-      ActiveSupport::SecurityUtils.secure_compare(given, pass)
-    end
-  end
 
   def page(d)
     live, totals = d[:live], d[:totals]
@@ -37,7 +25,7 @@ class AdminController < ApplicationController
     end
     <<~HTML
       <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-      <meta name="robots" content="noindex"><title>Kaboom admin</title><style>
+      <meta name="robots" content="noindex"><title>Kaboom Arena stats</title><style>
       :root { color-scheme: dark; --bg:#0e0e1a; --panel:#17172a; --line:#2a2a44; --fg:#f2f1ff; --mute:#a9a8c8; --acc:#ffd23c; }
       body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui, sans-serif; }
       main { max-width:960px; margin:0 auto; padding:24px 16px 48px; }
@@ -54,7 +42,7 @@ class AdminController < ApplicationController
       .cols { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:10px; }
       </style></head><body><main>
       <h1>Kaboom Arena: online play</h1>
-      <p class="sub">Up #{up / 86_400}d #{up % 86_400 / 3600}h #{up % 3600 / 60}m. Counters reset on each deploy. <a href="/admin">Refresh</a> · <a href="/admin.json">JSON</a></p>
+      <p class="sub">Up #{up / 86_400}d #{up % 86_400 / 3600}h #{up % 3600 / 60}m. Counters reset on each deploy. <a href="/stats">Refresh</a> · <a href="/stats.json">JSON</a></p>
       <h2>Right now</h2>
       <div class="tiles">#{tiles.map { |l, v| %(<div class="tile"><b>#{v.to_i}</b><span>#{l}</span></div>) }.join}</div>
       <p class="sub" style="margin-top:8px">Modes in open rooms: #{h(live[:modes].map { |m, n| "#{m} #{n}" }.join(", ").presence || "none")}</p>
