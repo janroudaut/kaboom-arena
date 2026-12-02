@@ -113,10 +113,6 @@ html { scroll-padding-top: 64px; }
 .toc .toc-play { margin-left: auto; background: var(--yellow); color: #2a1000; font-weight: 700; }
 .toc .toc-play:hover { background: #ffe27a; color: #2a1000; }
 .hashtag { color: var(--pink); font-weight: 500; white-space: nowrap; }
-.nfo { margin: 0; max-width: 52ch; padding: 18px 16px; background: #07070c repeating-linear-gradient(#0000 0 2px, #ffffff06 2px 3px); color: #ffc94a; border: 1px solid #ffc94a44; border-radius: 6px; font: 400 13px/1.45 ui-monospace, "Cascadia Mono", Consolas, "Courier New", monospace; white-space: pre; overflow-x: auto; text-shadow: 0 0 6px #ffb00055; }
-.nfo .cur { background: #ffc94a; color: #07070c; }
-@media (max-width: 420px) { .nfo { font-size: 11.5px; padding: 14px 10px; } }
-@media (min-width: 900px) { .nfo { margin-inline: auto; font-size: 14px; padding: 24px 28px; } #inside .sub, #inside h2 { text-align: center; } }
 .legend .ico { image-rendering: pixelated; vertical-align: middle; margin-right: 10px; border-radius: 4px; }
 .phones { display: flex; flex-wrap: wrap; gap: 18px; }
 .phones figure { width: min(100%, 220px); }
@@ -348,88 +344,22 @@ html { scroll-padding-top: 64px; }
 
 <section id="inside">
   <h2>Under the hood</h2>
-  <p class="sub">For the old geeks who scrolled all the way down here.</p>
-  <pre class="nfo" tabindex="0" aria-label="Technical notes">C:\KABOOM&gt; type TECH.NFO
-
- KABOOM ARENA ......... WTFPL, do what
-                         you want
- build system ......... none. save, F5
- npm install .......... never heard of it
- dependencies ......... Three.js r170
-                         (vendored, 3D only),
-                         a QR lib, ActionCable
-
- [ NETCODE ]
-  HOST ──snap 30 Hz──&gt; RELAY ──&gt; GUESTS
-   ^                   (dumb       |
-   └──── inputs ─────── pipe) &lt;────┘
-
- The host browser runs the sim at a fixed
- 60 Hz. Guests send inputs, predict their
- own player with the same movePlayer() and
- replay unacked inputs on every snapshot.
- Everyone else is drawn ~100 ms in the
- past. Off by &lt; 24 px: smoothed. More:
- teleport. Like it's 1996.
-
- [ DETERMINISM ]
- sim.js is pure. 20 golden hashes were
- frozen before the first extra feature and
- have never been regenerated. A replay is
- a seed plus inputs: varint runs
- ((len-1)*36 + code), deflate, base64url.
- Fits in a URL. No server, no database.
-
- [ AUDIO ]
- 0 bytes of audio files. 47 WebAudio
- recipes, a compressor, a tanh soft clip.
- Music is seeded 8-bar loops.
-
- [ FIRST PERSON ]
- Software raycaster, DDA per column, 200
- lines tall (150 on phones). Ray state
- lives in typed arrays because V8 boxes
- doubles stored in object fields. Yes, we
- profiled it.
-
- [ BOTS ]
- Danger is a time-to-impact map, chain
- reactions included. A bot only drops a
- bomb if a strict escape path exists.
- Mostly.
-
- [ RELAY ]
- First subscriber owns the room. Message
- types allow-listed per role, 90/40/6 msg
- per second, 32 KB cap, 8 sockets per IP.
- Every refusal is one greppable line:
- kaboom refus=throttle regle=msg/rate
-
- [ FRUGALITY ]
- No idle loops. Paused = zero work. The
- home screen demo is throttled. Service
- worker is network-first, because
- stale-while-revalidate once served half
- old, half new ES modules. Ask us how we
- know.
-
- [ TESTS ]
- node --test, zero dependencies, a host +
- guest harness with fake latency, jitter
- and packet loss.
-
- [ LEGAL ]
- Fan-made tribute, not affiliated with
- Konami. DLSS 6 is a parody, not
- affiliated with NVIDIA. Bomber Shooter
- nods to boomer shooters, not affiliated
- with id Software. Every sprite is drawn
- in code or generated: no ripped assets.
-
- greetz to everyone who still types `ls`
- in cmd.exe
-
-C:\KABOOM&gt; <span class="cur">_</span></pre>
+  <div class="arch" role="img" aria-label="Architecture: host browser simulates and sends snapshots through a relay to guests, which send inputs back">
+    <div class="node"><b>Host browser</b><span>runs the 60 Hz simulation and the bots</span></div>
+    <div class="arrow">snapshots 30 Hz &rarr;<br>&larr; inputs</div>
+    <div class="node relay"><b>Rails relay</b><span>roles, allow-lists, rate and connection limits</span></div>
+    <div class="arrow">&rarr; snapshots<br>inputs &larr;</div>
+    <div class="node"><b>Guest browsers</b><span>predict their own player, interpolate the rest ~100 ms behind</span></div>
+  </div>
+  <ul class="facts-list">
+    <li><b>Replays are free.</b> A replay is the recorded inputs plus a seed, so links and <code>.kaboom</code> files need no server and play back in any renderer.</li>
+    <li><b>Procedural sound.</b> Effects and four music styles are synthesised in the browser, with no audio files.</li>
+    <li><b>One simulation.</b> <code>sim.js</code> is pure and deterministic. Solo, local, host and guest prediction all run the same code, covered by 258 tests including a host plus guest harness with simulated latency, jitter and packet loss.</li>
+    <li><b>Bots that think ahead.</b> Danger is a time map that includes chain reactions; they flee on a clock, take bonuses, avoid sudden death, and come in three levels.</li>
+    <li><b>Frugal by design.</b> No build step, a service worker that is network-first with an offline fallback, a home-screen demo throttled to a few frames per second, and no work at all while paused.</li>
+    <li><b>Hardened relay.</b> First subscriber owns the room, message types are allow-listed per role, traffic is rate-limited, and every refusal is logged in a format the host monitors.</li>
+    <li><b>Original art.</b> Sprites and portraits are drawn in code or generated and converted to pixel art; no third-party game assets. A fan-made tribute, not affiliated with Konami. The DLSS 6 mode is a parody, not affiliated with NVIDIA; Bomber Shooter is a nod to the boomer shooter genre, not affiliated with id Software.</li>
+  </ul>
 </section>
 </main>
 
