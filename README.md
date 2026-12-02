@@ -5,8 +5,8 @@ and outlast your rivals. Solo against bots, local on one screen, online with a r
 Quick play, or a story mode with a very dysfunctional family of pyromaniacs.
 Works on desktop, phone and tablet, installable as a PWA, and can keep the whole game offline.
 
-**💣 Play it: https://kaboom.philament.club**  
-**🖼️ Visual tour (screens, modes, story): https://kaboom.philament.club/tour/**
+**💣 Play it: https://kaboom.philament.club/play/**  
+**🖼️ Visual tour (screens, modes, story): https://kaboom.philament.club/**
 
 > A fan-made tribute to Konami's Bomberman. Not affiliated with or endorsed by Konami.
 > All graphics and sounds are generated in code, no original assets are used.

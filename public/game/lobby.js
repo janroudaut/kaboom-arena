@@ -19,7 +19,7 @@ export function roomFromSearch(search) {
   return c && /^[A-Z0-9]{4}$/.test(c) ? c : null;
 }
 
-export const inviteUrl = (origin, code) => `${origin}/?room=${encodeURIComponent(code)}`;
+export const inviteUrl = (origin, code) => `${origin}/play/?room=${encodeURIComponent(code)}`;
 
 // Host-side join policy. A started match keeps departed guests' slots reserved so the same cid can take them back.
 export function admit(slots, cid, started, max = 4) {

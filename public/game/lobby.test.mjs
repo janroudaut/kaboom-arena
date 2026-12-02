@@ -21,7 +21,7 @@ test("displayNames: fallbacks and bot numbering", () => {
 test("roomFromSearch / inviteUrl", () => {
   assert.equal(roomFromSearch("?room=abcd&lag=5"), "ABCD");
   for (const q of ["", "?room=", "?room=ABC", "?room=ABCDE", "?room=AB%20D", "?room=<b>"]) assert.equal(roomFromSearch(q), null);
-  assert.equal(inviteUrl("https://x.y", "ABCD"), "https://x.y/?room=ABCD");
+  assert.equal(inviteUrl("https://x.y", "ABCD"), "https://x.y/play/?room=ABCD");
 });
 
 test("slot reservation and rejoin", () => {

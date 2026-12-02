@@ -32,7 +32,7 @@ export async function saveFile(match) {
 export async function shareReplay(match) {
   const r = await linkText(match);
   if (!r) { await saveFile(match); return notify("Too long for a link: saved as a .kaboom file instead."); }
-  const url = `${location.origin}/#r=${r.text}`, tail = r.trimmed ? " (last round only)" : "";
+  const url = `${location.origin}/play/#r=${r.text}`, tail = r.trimmed ? " (last round only)" : "";
   if (navigator.share) {
     try { await navigator.share({ title: "Kaboom Arena replay", text: `${titleOf(match)}${tail}`, url }); return; } catch (e) { if (e?.name === "AbortError") return; }
   }

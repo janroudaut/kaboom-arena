@@ -1,7 +1,7 @@
 {
   "name": "Kaboom Arena",
   "short_name": "Kaboom",
-  "start_url": "/",
+  "start_url": "/play/",
   "display": "standalone",
   "orientation": "landscape",
   "background_color": "#111118",
