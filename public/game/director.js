@@ -48,7 +48,7 @@ export function createTracker() {
 
       for (let id = 0; id < np; id++) {
         const p = s.players[id];
-        if (alive[id] && !p.alive) {
+        if (alive[id] && !p.alive && !p.dormant) {
           const m = own[Math.floor(p.y / T) * W + Math.floor(p.x / T)], mine = 1 << id;
           const killer = !m ? -1 : m === mine ? id : lowest(m & ~mine);
           if (killer === id) round.own[id]++;
@@ -239,7 +239,9 @@ export function createDirector() {
       const p = cur.players[a];
       last.x = p.x / T; last.y = p.y / T;
       if (ctx.timeFx && (ctx.human(a) || (b >= 0 && b !== a && ctx.human(b)))) d.hitUntil = now + HIT_MS;
-      if (now - lastDie < 1000) call("double", "DOUBLE KILL!", 3);
+      const w = cur.wanted;
+      if (w && a < cur.cfg.humans && ctx.human(a)) call("busted", w.why?.[a] === 1 ? "BUSTED!" : "BLOWN UP!", 3);
+      else if (now - lastDie < 1000) call("double", "DOUBLE KILL!", 3);
       else if (a === b) call("darwin", "DARWIN AWARD", 2);
       else if (b >= 0 && c & 1) call("mine", "BOOBY TRAPPED!", 2);
       else if (b >= 0 && c & 2) call("cold", "COLD BLOODED!", 2);
@@ -258,7 +260,8 @@ export function createDirector() {
     } else if (kind === "decide") {
       if (ctx.timeFx) d.slowUntil = now + SLOW_MS;
       if (ctx.punch) d.punch = { x: last.x, y: last.y };
-      if (a >= 0 && np >= 3) call("last", "LAST ONE STANDING", 2);
+      if (cur.wanted) call("last", "TIME'S UP!", 2);
+      else if (a >= 0 && np >= 3) call("last", "LAST ONE STANDING", 2);
       say(a, "win");
     }
   }

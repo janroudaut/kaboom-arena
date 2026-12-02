@@ -26,7 +26,7 @@ const set = (s, x, y, code) => { s.floor[y * W + x] = code; };
 test("defaults: explicit off options produce the very same game", () => {
   assert.deepEqual(newGame(4, 42), newGame(4, 42, { tiles: "off", chaos: false, mode: "classic" }));
   const s = newGame(4, 42);
-  for (const k of ["floor", "event", "evAt", "hill", "potato", "survival", "bank", "score"]) assert.ok(!(k in s), k);
+  for (const k of ["floor", "event", "evAt", "hill", "potato", "survival", "bank", "wanted", "score"]) assert.ok(!(k in s), k);
   assert.equal(s.players.length, 4);
 });
 

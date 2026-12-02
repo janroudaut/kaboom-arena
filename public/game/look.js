@@ -1,4 +1,4 @@
-import { W, KICK_EVERY, spikeIn, SPIKE_ON, SPIKE_WARN, ABILITIES, B_MINE, MINE_DELAY, BANK_TIME } from "./sim.js";
+import { W, KICK_EVERY, spikeIn, SPIKE_ON, SPIKE_WARN, ABILITIES, B_MINE, MINE_DELAY, BANK_TIME, WANTED_TIME } from "./sim.js";
 
 // ground/speck: 2 checker shades; hard: [base, hi, lo, face, faceHi, faceLo, stud]; soft: [base, brick, highlight].
 // d3: ground colours + speckle, hard colour/metalness, soft [base, hue, sat, light], background, hemisphere [sky, ground, k], sun [colour, k].
@@ -63,14 +63,20 @@ const TEAMS_BY = {
   cb: [{ name: "Pink", col: "#cc79a7" }, { name: "Green", col: "#009e73" }],
 };
 export const teamInfo = (t) => { const l = view.cb ? TEAMS_BY.cb : TEAMS_BY.std; return l[t] ?? l[0]; };
-// Survival teams (humans vs enemy slots) are not shown as teams: enemies get their own look.
-export const teamsOf = (s) => (Array.isArray(s?.cfg?.teams) && s.cfg.mode !== "survival" ? s.cfg.teams : null);
+// Survival and Most Wanted teams (humans vs enemy or police slots) are not shown as teams: those slots get their own look.
+export const teamsOf = (s) => (Array.isArray(s?.cfg?.teams) && s.cfg.mode !== "survival" && s.cfg.mode !== "wanted" ? s.cfg.teams : null);
 
 // Participants who can win rounds: all players, except the enemy slots of survival.
 export const humansOf = (s) => s?.cfg?.humans ?? s?.players?.length ?? 0;
 export const isFoe = (s, p) => p.id >= humansOf(s);
 const FOE = { std: { suit: "#9c1f3a", dark: "#5e1124", ring: "#ff3b30" }, cb: { suit: "#7a3fb0", dark: "#46216a", ring: "#ffffff" } };
-export const foeLook = () => (view.cb ? FOE.cb : FOE.std);
+const COP = { std: { suit: "#22346e", dark: "#121c40", ring: "#4a8dff", cap: "#141a30" }, cb: { suit: "#2e2e3e", dark: "#16161f", ring: "#ffffff", cap: "#0c0c12" } };
+// Enemy slots: survival foes, or the police in Most Wanted (navy, peaked cap, red/blue light).
+export const foeLook = (cop = false) => (cop ? (view.cb ? COP.cb : COP.std) : view.cb ? FOE.cb : FOE.std);
+export const isCop = (s) => s?.cfg?.mode === "wanted";
+export const LIGHTS = ["#ff3b30", "#3c8bff"];
+// Which light of the cop siren is lit (0 red, 1 blue): alternates on game time, fixed with reduce motion.
+export const sirenPhase = (tick, id = 0) => (view.still ? 0 : ((tick + id * 7) >> 4) & 1);
 
 // Floor/hazard/mode colours shared by both renderers. Teleporter pairs also differ by ring count, spikes by tip height.
 export const FLOORC = {
@@ -78,7 +84,7 @@ export const FLOORC = {
   conv: { base: "#3c3c4c", edge: "#24242f", arrow: "#ffd23c" },
   tele: ["#c06bff", "#2ee6a6", "#ff9a3c", "#ff6ab0"],
   spike: { plate: "#2e2e3a", tip: "#b8b8c8", warn: "#ffb02a", hot: "#ff3b30" },
-  hill: "#ffd23c", next: "#ffffff", potato: "#ff8a2a", bank: "#5ee08a", vault: ["#5b6270", "#8d96a8", "#2f343e", "#ffd23c"],
+  hill: "#ffd23c", next: "#ffffff", potato: "#ff8a2a", bank: "#5ee08a", cash: "#7ee06a", star: "#ffd23c", vault: ["#5b6270", "#8d96a8", "#2f343e", "#ffd23c"],
 };
 export const EVENT_INFO = {
   bombrain: { name: "BOMB RAIN", col: "#ff4a3c" }, itemrain: { name: "ITEM RAIN", col: "#4ade80" }, frenzy: { name: "FRENZY", col: "#ff3d8a" },
@@ -90,6 +96,7 @@ export const MODE_INFO = {
   potato: { name: "Hot Potato", short: "Potato", banner: "HOT POTATO" },
   survival: { name: "Survival", short: "Survival", banner: "SURVIVAL" },
   bank: { name: "Ka-Bank CTF", short: "Ka-Bank", banner: "KA-BANK CTF" },
+  wanted: { name: "Most Wanted", short: "Wanted", banner: "MOST WANTED" },
 };
 export const modeOf = (cfg) => (Object.hasOwn(MODE_INFO, cfg?.mode) ? cfg.mode : "classic");
 
@@ -113,6 +120,11 @@ export function modeText(s) {
   if (s?.hill) return `HILL MOVES ${secs(s.hill.t)}s`;
   if (s?.potato) return `POTATO ${secs(s.potato.t)}s`;
   if (s?.bank) return `${bankState(s.bank)} · ${secs(BANK_TIME - s.tick)}s`;
+  if (s?.wanted) {
+    let n = 0;
+    for (const p of s.players) if (p.alive && p.id >= humansOf(s)) n++;
+    return `${n ? `COPS ${n}` : "STREETS QUIET"} · ${secs(WANTED_TIME - s.tick)}s`;
+  }
   return "";
 }
 
@@ -123,16 +135,23 @@ export function bankState(bk) {
   return `VAULT ${bk.hp | 0}/3`;
 }
 
+// Centre line while the local player is down: Most Wanted says why and counts down the respawn.
+export function outText(s, id) {
+  const w = s?.wanted;
+  if (!w || id < 0 || id >= humansOf(s)) return "You're out – spectating";
+  return `${w.why?.[id] === 1 ? "BUSTED" : "BLOWN UP"} · back in ${secs(w.resp?.[id])}s`;
+}
+
 const CURSE_NAMES = { slow: "SLOW", fast: "HYPER", reverse: "REVERSED", nobomb: "NO BOMBS", auto: "BOMB SPAM" };
 export const curseText = (p) => (p?.curse ? `${CURSE_NAMES[p.curse.type] ?? "CURSED"} ${Math.ceil((p.curse.t | 0) / 60)}s` : "");
 
 // HUD rows in display order (team members grouped when teams are on).
-// score is -1 when wins do not apply (survival); pts are the hill points or bank deliveries.
+// score is -1 when wins do not apply (survival); pts are the hill points, bank deliveries or Most Wanted cash (stars then set, else -1).
 export function hudEntries(g) {
-  const tm = teamsOf(g.s), n = humansOf(g.s), surv = !!g.s.survival, hill = g.s.hill?.score ?? g.s.bank?.score;
+  const tm = teamsOf(g.s), n = humansOf(g.s), surv = !!g.s.survival, w = g.s.wanted, hill = g.s.hill?.score ?? g.s.bank?.score ?? w?.cash;
   const rows = [];
   g.s.players.forEach((p, i) => {
-    if (i < n) rows.push({ i, alive: p.alive, name: g.names?.[i] ?? "", score: surv ? -1 : Number(g.scores?.[i]) | 0, pts: hill ? hill[i] | 0 : -1, team: tm ? tm[i] : -1 });
+    if (i < n) rows.push({ i, alive: p.alive, name: g.names?.[i] ?? "", score: surv ? -1 : Number(g.scores?.[i]) | 0, pts: hill ? hill[i] | 0 : -1, stars: w ? Math.min(5, w.stars?.[i] | 0) : -1, team: tm ? tm[i] : -1 });
   });
   return tm ? rows.sort((a, b) => a.team - b.team || a.i - b.i) : rows;
 }

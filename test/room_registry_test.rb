@@ -93,6 +93,11 @@ class RoomRegistryTest < Minitest::Test
     assert_equal "bank", @reg.list.fetch(0)["mode"]
   end
 
+  def test_listing_keeps_most_wanted
+    lobby("rules" => { "mode" => "wanted" })
+    assert_equal "wanted", @reg.list.fetch(0)["mode"]
+  end
+
   def test_listing_flags_started_rooms_as_watch_only
     lobby
     @reg.start(@room)

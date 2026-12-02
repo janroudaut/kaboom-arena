@@ -12,6 +12,7 @@ const LEVELS = {
 };
 const AVOID = [KICK, REMOTE, SKULL];
 const MINE_SIGHT = 3, MINE_ARMED = 60, MINE_PLANT = 6;
+const COP_FLEE_STARS = 2, COP_NEAR = 4, LIE_LOW = 4;
 const solidBomb = (b) => b.ty !== B_MINE && b.ty !== B_MINI;
 
 const idx = (x, y) => y * W + x;
@@ -55,8 +56,8 @@ export function dangerMap(s, extra, id, viewer) {
   return tm;
 }
 
-// BFS over walkable tiles; returns first-step direction to the nearest tile satisfying `goal`.
-function bfs(s, from, goal, canEnter, maxDepth = 99) {
+// BFS over walkable tiles (bricks too with thru); returns first-step direction to the nearest tile satisfying `goal`.
+function bfs(s, from, goal, canEnter, maxDepth = 99, thru = false) {
   const seen = new Set([idx(from.x, from.y)]);
   let frontier = [[from.x, from.y, -1, 0]];
   while (frontier.length) {
@@ -67,7 +68,7 @@ function bfs(s, from, goal, canEnter, maxDepth = 99) {
       DIRS.forEach(([dx, dy], k) => {
         const nx = x + dx, ny = y + dy, i = idx(nx, ny);
         if (nx < 0 || ny < 0 || nx >= W || ny >= H || seen.has(i) || s.floor?.[i] >= TELE) return;
-        if (s.grid[i] !== 0 || s.bombs.some((b) => b.x === nx && b.y === ny && solidBomb(b)) || !canEnter(nx, ny, depth + 1)) return;
+        if ((s.grid[i] !== 0 && !(thru && s.grid[i] === 2)) || s.bombs.some((b) => b.x === nx && b.y === ny && solidBomb(b)) || !canEnter(nx, ny, depth + 1)) return;
         seen.add(i);
         next.push([nx, ny, depth === 0 ? k : first, depth + 1]);
       });
@@ -128,7 +129,8 @@ export function think(s, id, rand = Math.random, level = "normal") {
     return out;
   }
 
-  const enemies = s.players.filter((q) => q.alive && team(q.id) !== team(id) && !(q.inv > 0 && cheb(q) > 1));
+  const wt = s.wanted, cop = !!wt && id >= s.cfg.humans;
+  const enemies = s.players.filter((q) => q.alive && team(q.id) !== team(id) && !(q.inv > 0 && cheb(q) > 1) && (!cop || q.id === wt.target));
   let acts = false;
   if (s.cfg?.abilities && p.ab && !p.cd) {
     const k = ABILITIES[p.ab][0];
@@ -152,14 +154,35 @@ export function think(s, id, rand = Math.random, level = "normal") {
     if (r) return go(steer(r.dir));
   }
 
+  const bombAndRun = () => {
+    if (s.bombs.some((b) => b.x === me.x && b.y === me.y) || s.bombs.filter((b) => b.owner === id && solidBomb(b)).length >= p.bombs) return null;
+    const esc = flee(dangerMap(s, { x: me.x, y: me.y, range: p.range, t: 150, ty: p.spn > 0 ? p.sp : undefined }, undefined, p), true);
+    return esc ? { ...go(steer(esc.dir)), bomb: true } : null;
+  };
+  // A tile in line with vault v whose flame line reaches it.
+  const hitsVault = (v) => (x, y) => {
+    if (x !== v.x && y !== v.y) return false;
+    const d = Math.abs(x - v.x) + Math.abs(y - v.y), sx = Math.sign(v.x - x), sy = Math.sign(v.y - y);
+    if (d > p.range) return false;
+    for (let k = 1; k < d; k++) if (s.grid[idx(x + sx * k, y + sy * k)] !== 0 || s.bombs.some((b) => b.x === x + sx * k && b.y === y + sy * k)) return false;
+    return true;
+  };
+  // Crack vault v (open = it takes hits now): bomb when lined up, else walk to a firing tile.
+  const crack = (v, open) => {
+    const hits = hitsVault(v);
+    if (hits(me.x, me.y) && open && rand() < lv.bombP) {
+      const o = bombAndRun();
+      if (o) return o;
+    }
+    if (!hits(me.x, me.y)) {
+      const r = bfs(s, me, (x, y) => hits(x, y) && safe(x, y), safe);
+      if (r) return go(steer(r.dir));
+    } else if (!open) return go({});
+    return null;
+  };
+
   const bk = s.bank;
   if (bk) {
-    const here = s.bombs.some((b) => b.x === me.x && b.y === me.y);
-    const bombAndRun = () => {
-      if (here || s.bombs.filter((b) => b.owner === id && solidBomb(b)).length >= p.bombs) return null;
-      const esc = flee(dangerMap(s, { x: me.x, y: me.y, range: p.range, t: 150, ty: p.spn > 0 ? p.sp : undefined }, undefined, p), true);
-      return esc ? { ...go(steer(esc.dir)), bomb: true } : null;
-    };
     if (bk.carrier === id) {
       const r = bfs(s, me, (x, y) => bk.home.some(([hx, hy], h) => hx === x && hy === y && team(h) === team(id)), safe);
       if (r) return go(steer(r.dir));
@@ -175,31 +198,38 @@ export function think(s, id, rand = Math.random, level = "normal") {
       const r = bfs(s, me, (x, y) => x === qx && y === qy, safe);
       if (r) return go(steer(r.dir));
     } else if (bk.carrier < 0) {
-      // A tile in line with the vault whose flame line reaches it.
-      const hits = (x, y) => {
-        if (x !== bk.x && y !== bk.y) return false;
-        const d = Math.abs(x - bk.x) + Math.abs(y - bk.y), sx = Math.sign(bk.x - x), sy = Math.sign(bk.y - y);
-        if (d > p.range) return false;
-        for (let k = 1; k < d; k++) if (s.grid[idx(x + sx * k, y + sy * k)] !== 0 || s.bombs.some((b) => b.x === x + sx * k && b.y === y + sy * k)) return false;
-        return true;
-      };
-      if (hits(me.x, me.y) && bk.t === 0 && bk.hp > 0 && rand() < lv.bombP) {
-        const o = bombAndRun();
-        if (o) return o;
-      }
-      if (!hits(me.x, me.y)) {
-        const r = bfs(s, me, (x, y) => hits(x, y) && safe(x, y), safe);
-        if (r) return go(steer(r.dir));
-      } else if (bk.t > 0) return go({});
+      const o = crack(bk, bk.t === 0 && bk.hp > 0);
+      if (o) return o;
     }
   }
 
-  if (lv.grabP >= 1 || rand() < lv.grabP) {
+  if (wt && !cop) {
+    const st = wt.stars[id] | 0, cops = s.players.filter((q) => q.alive && q.id >= s.cfg.humans);
+    const copD = (x, y) => { let d = 99; for (const q of cops) d = Math.min(d, Math.abs(Math.floor(q.x / T) - x) + Math.abs(Math.floor(q.y / T) - y)); return d; };
+    const clear = (x, y) => safe(x, y) && copD(x, y) >= 2;
+    if (st >= COP_FLEE_STARS && copD(me.x, me.y) <= COP_NEAR) {
+      const r = bfs(s, me, (x, y) => copD(x, y) > COP_NEAR + 2, clear, 12);
+      if (r) return go(steer(r.dir));
+    }
+    if (st < LIE_LOW) {
+      const bag = (x, y) => wt.bags.some((b) => b.x === x && b.y === y) && copD(x, y) >= 3;
+      const near = bfs(s, me, bag, clear, 8);
+      if (near) return go(steer(near.dir));
+      if (st < 3 && wt.vault.t === 0) {
+        const o = crack(wt.vault, true);
+        if (o) return o;
+      }
+      const far = bfs(s, me, bag, clear);
+      if (far) return go(steer(far.dir));
+    }
+  }
+
+  if (!cop && (lv.grabP >= 1 || rand() < lv.grabP)) {
     const grab = bfs(s, me, (x, y) => s.items.some((it) => it.x === x && it.y === y && !AVOID.includes(it.type)), safe, lv.itemRange);
     if (grab) return go(steer(grab.dir));
   }
 
-  const hunter = s.cfg?.mode === "survival" && team(id) === 1;
+  const hunter = cop || (s.cfg?.mode === "survival" && team(id) === 1);
   const atEnemy = (x, y) => enemies.some((q) => Math.floor(q.x / T) === x && Math.floor(q.y / T) === y);
   const hunt = hunter ? bfs(s, me, atEnemy, safe) : null;
   const nearSoft = DIRS.some(([dx, dy]) => s.grid[idx(me.x + dx, me.y + dy)] === 2);
@@ -225,6 +255,14 @@ export function think(s, id, rand = Math.random, level = "normal") {
   }
 
   if (hunt) return go(steer(hunt.dir));
+  if (cop && enemies.length) {
+    const r = bfs(s, me, atEnemy, (x, y) => s.grid[idx(x, y)] === 2 || safe(x, y), 99, true);
+    if (r) {
+      if (s.grid[idx(me.x + DIRS[r.dir][0], me.y + DIRS[r.dir][1])] !== 2) return go(steer(r.dir));
+      const o = bombAndRun();
+      if (o) return o;
+    }
+  }
   const hill = s.hill;
   if (hill) {
     const inZone = (x, y) => Math.abs(x - hill.x) <= 1 && Math.abs(y - hill.y) <= 1;

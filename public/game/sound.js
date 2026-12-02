@@ -14,6 +14,7 @@ export const SFX_INFO = {
   pick8: [6, 60], pick9: [6, 60], pick10: [6, 60], pick11: [6, 60], pick12: [6, 60],
   throw: [5, 120], freeze: [7, 200], minearm: [7, 150], plant: [2, 150], cluster: [6, 200],
   ab1: [5, 150], ab2: [5, 150], ab3: [6, 150], ab4: [5, 150], ab5: [5, 150], ab6: [6, 150], ab7: [6, 150], ab8: [5, 150], ab9: [6, 150],
+  siren: [6, 4000], busted: [9, 0],
 };
 export const VOICES = 16;
 const JINGLES = new Set(["start", "win", "lose", "draw", "matchwin", "matchlose"]);
@@ -53,6 +54,7 @@ export function matchResult(g, human) {
 export function intensityOf(s) {
   if (s.sd > 0) return 2;
   if (s.survival) return s.survival.wave >= 6 ? 2 : s.survival.wave >= 3 ? 1 : 0;
+  if (s.wanted) { const st = Math.max(...s.wanted.stars); return st >= 4 ? 2 : st >= 2 ? 1 : 0; }
   let alive = 0;
   for (const p of s.players) if (p.alive && !p.dormant) alive++;
   if (s.hill) for (const v of s.hill.score) if (v >= 20) return 1;
@@ -71,7 +73,7 @@ export function createSoundObserver() {
   const alive = new Uint8Array(MAXP), shield = new Int16Array(MAXP), tpc = new Int16Array(MAXP), tp = new Int16Array(MAXP), ice = new Uint8Array(MAXP);
   const cd = new Int16Array(MAXP), fz = new Uint8Array(MAXP);
   let maxFa = 0, hot = 0, minis = 0;
-  let tick = -1, n = 0, sd = 0, end = -1, slides = 0, minT = 9999, evIdx = -1, evT = 0, evOn = false, wave = 0, hx = -1, hy = -1, hsum = 0, holder = -1, lastBeep = 0, vhp = -1, carrier = -1, dsum = 0;
+  let tick = -1, n = 0, sd = 0, end = -1, slides = 0, minT = 9999, evIdx = -1, evT = 0, evOn = false, wave = 0, hx = -1, hy = -1, hsum = 0, holder = -1, lastBeep = 0, vhp = -1, carrier = -1, dsum = 0, cops = -1, csum = 0;
   let cs = null, cc = null, con = null, walls = 0, wallX = 0;
 
   const cb = (kind, a, b, c) => {
@@ -86,6 +88,7 @@ export function createSoundObserver() {
       const p = cs.players[a];
       if (p.dormant) return;
       if (cs.cfg?.humans !== undefined && a >= cs.cfg.humans) con("pop", p.x / T, 0.6);
+      else if (cs.wanted && cc.human(a)) con("busted", p.x / T, 1);
       else con("die", p.x / T, 1);
     } else if (kind === "pick") con(PICK[c] ?? PICK[0], a, cc.me >= 0 && cs.players[cc.me] && Math.floor(cs.players[cc.me].x / T) === a && Math.floor(cs.players[cc.me].y / T) === b ? 1 : 0.5);
   };
@@ -123,6 +126,12 @@ export function createSoundObserver() {
     dsum = 0;
     if (bk) for (const v of bk.score) dsum += v;
     if (s.potato && s.potato.t > lastBeep) lastBeep = s.potato.t;
+    cops = -1; csum = 0;
+    if (s.wanted) {
+      cops = 0;
+      for (const p of s.players) if (p.alive && p.id >= s.cfg.humans) cops++;
+      for (const v of s.wanted.cash) csum += v;
+    }
   }
 
   function observe(s, on, ctx) {
@@ -216,6 +225,13 @@ export function createSoundObserver() {
       if (bk.hp < vhp) on("wall", bk.x, 1);
     }
     if (s.survival && s.survival.wave > wave && wave >= 0) on("wave", -1, 1);
+    if (s.wanted && cops >= 0) {
+      let c = 0, sum = 0;
+      for (const p of s.players) if (p.alive && p.id >= s.cfg.humans) c++;
+      for (const v of s.wanted.cash) sum += v;
+      if (c > cops) on("siren", -1, 0.7);
+      if (sum > csum) on("pick1", -1, 0.8);
+    }
     remember(s);
   }
 

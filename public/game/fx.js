@@ -17,7 +17,7 @@ export function createObserver() {
     if (!fresh) {
       for (let i = 0; i < N; i++) if (grid[i] === 2 && s.grid[i] === 0) on("wall", i % W, (i / W) | 0);
       for (const b of s.bombs) if (!(b.dx || b.dy) && !occ[b.y * W + b.x]) on("bomb", b.x, b.y);
-      for (let i = 0; i < n; i++) if (alive[i] && !s.players[i].alive) on("die", i);
+      for (let i = 0; i < n; i++) if (alive[i] && !s.players[i].alive && !s.players[i].dormant) on("die", i);
       for (let i = 0; i < N; i++) {
         if (!item[i] || cur[i]) continue;
         const x = i % W, y = (i / W) | 0;

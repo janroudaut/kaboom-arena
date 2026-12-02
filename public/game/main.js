@@ -412,7 +412,7 @@ function tick() {
     return;
   }
   if (replaying && !s.done && s.tick >= rp.rounds[rp.r].tk) { rp.ended = true; return; }
-  const allOut = replaying ? false : multi() ? s.players.every((p) => p.id >= humans.length || !p.alive) : mode === "solo" || mode === "story" ? !s.players[0].alive : false;
+  const allOut = replaying || s.wanted ? false : multi() ? s.players.every((p) => p.id >= humans.length || !p.alive) : mode === "solo" || mode === "story" ? !s.players[0].alive : false;
   for (let k = 0; k < (allOut ? 3 : 1) && !s.done; k++) {
     let inputs = {};
     if (replaying) {

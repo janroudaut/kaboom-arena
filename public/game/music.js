@@ -86,6 +86,7 @@ const MODE_FLAVOUR = {
   hill: { tempo: 1.04 },
   potato: { tempo: 1.12, floor: 1 },
   bank: { tempo: 1.08 },
+  wanted: { tempo: 1.1, style: "synth" },
   survival: { style: "epic", floor: 1 },
 };
 

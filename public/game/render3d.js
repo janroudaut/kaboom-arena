@@ -13,7 +13,7 @@ import { createObserver } from "./fx.js";
 import { loadPanel, savePanel, sanitizePanel, PANEL_DEFAULTS, bloomStrength, fpsLine, statLine, toastText, halluVariant, createCadence, createGovernor, flareDots, FLARE_N, DISCLAIMER, CATCHPHRASE } from "./dlss6.js";
 import { placeBubble } from "./director.js";
 import { EMOTES, emoteLook } from "./emote.js";
-import { themeOf, teamInfo, teamsOf, curseText, hudEntries, bombPos, palette, view, humansOf, foeLook, FLOORC, EVENT_INFO, spikePhase, eventText, modeText, mineSeen, abilityInfo, heldBombs } from "./look.js";
+import { themeOf, teamInfo, teamsOf, curseText, hudEntries, bombPos, palette, view, humansOf, foeLook, FLOORC, EVENT_INFO, spikePhase, eventText, modeText, mineSeen, abilityInfo, heldBombs, isCop, LIGHTS, sirenPhase, outText } from "./look.js";
 
 const MOBILE = matchMedia("(pointer: coarse)").matches;
 const FLAME_LIGHTS = MOBILE ? 2 : 6, MAX_PARTICLES = 400;
@@ -125,6 +125,8 @@ const PG = {
   ring: new THREE.TorusGeometry(0.4, 0.045, 8, 32),
   bubble: new THREE.SphereGeometry(0.62, 24, 16),
   horn: new THREE.ConeGeometry(0.06, 0.22, 8),
+  brim: new THREE.CylinderGeometry(0.2, 0.2, 0.03, 16, 1, false, -Math.PI / 2, Math.PI),
+  crown: new THREE.CylinderGeometry(0.3, 0.26, 0.14, 20),
 };
 const HORN = new THREE.MeshStandardMaterial({ color: 0xefe6d0, roughness: 0.5 });
 const BLACK = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.3 });
@@ -133,10 +135,10 @@ const BEZEL = new THREE.MeshStandardMaterial({ color: 0x20202c, roughness: 0.4 }
 const BULB = new THREE.MeshStandardMaterial({ color: 0xe8453c, emissive: 0xe8453c, emissiveIntensity: 0.6 });
 const GLINT = new THREE.MeshBasicMaterial({ color: 0xffffff });
 
-function makePlayer(id, skullMat, auraMat, tagMat, foe) {
+function makePlayer(id, skullMat, auraMat, tagMat, foe, cop) {
   const root = new THREE.Group(), body = new THREE.Group();
   root.add(body);
-  const suit = new THREE.MeshStandardMaterial({ color: foe ? foeLook().suit : palette().suit[id], roughness: 0.35, metalness: 0.15 });
+  const suit = new THREE.MeshStandardMaterial({ color: foe ? foeLook(cop).suit : palette().suit[id], roughness: 0.35, metalness: 0.15 });
   const skin = new THREE.MeshPhysicalMaterial({ color: 0xffd9b0, roughness: 0.5 });
   const add = (geo, mat, x, y, z, parent = body) => {
     const m = new THREE.Mesh(geo, mat);
@@ -158,8 +160,15 @@ function makePlayer(id, skullMat, auraMat, tagMat, foe) {
   ant.position.set(0, 0.3, 0);
   head.add(ant);
   add(PG.stalk, BLACK, 0, 0.05, 0, ant);
-  add(PG.bulb, BULB, 0, 0.12, 0, ant);
-  if (foe) for (const s of [-1, 1]) { const h = add(PG.horn, HORN, s * 0.2, 0.22, 0, head); h.rotation.z = -s * 0.5; }
+  const bulb = add(PG.bulb, cop ? new THREE.MeshStandardMaterial({ color: LIGHTS[0], emissive: LIGHTS[0], emissiveIntensity: 1.2 }) : BULB, 0, 0.12, 0, ant);
+  if (cop) {
+    const capMat = new THREE.MeshStandardMaterial({ color: foeLook(true).cap, roughness: 0.4 });
+    add(PG.brim, capMat, 0, 0.2, 0.2, head);
+    add(PG.crown, capMat, 0, 0.27, 0, head);
+    add(PG.eye, new THREE.MeshStandardMaterial({ color: 0xffd23c, metalness: 0.8, roughness: 0.3 }), 0, 0.28, 0.27, head).scale.set(1.4, 1.4, 0.6);
+    ant.position.y = 0.33;
+    bulb.scale.setScalar(1.8);
+  } else if (foe) for (const s of [-1, 1]) { const h = add(PG.horn, HORN, s * 0.2, 0.22, 0, head); h.rotation.z = -s * 0.5; }
 
   const pivot = (x, y, parent) => {
     const p = new THREE.Group();
@@ -196,7 +205,7 @@ function makePlayer(id, skullMat, auraMat, tagMat, foe) {
   }
   neural.visible = false;
 
-  const ring = new THREE.Mesh(PG.ring, new THREE.MeshBasicMaterial({ color: foe ? foeLook().ring : 0xffffff }));
+  const ring = new THREE.Mesh(PG.ring, new THREE.MeshBasicMaterial({ color: foe ? foeLook(cop).ring : 0xffffff }));
   ring.rotation.x = Math.PI / 2;
   ring.position.y = 0.04;
   const bubble = new THREE.Mesh(PG.bubble, new THREE.MeshPhysicalMaterial({ color: 0x5fe0ff, emissive: 0x2090c0, emissiveIntensity: 0.5, transparent: true, opacity: 0.28, roughness: 0.1, depthWrite: false }));
@@ -215,7 +224,7 @@ function makePlayer(id, skullMat, auraMat, tagMat, foe) {
   for (const o of [ring, bubble, skull, aura, tag, frost]) o.visible = false;
   root.add(ring, bubble, skull, aura, tag, frost);
 
-  root.userData = { body, torso, head, ant, eyes, glints, legs, arms, neural, skin, suit, ring, bubble, skull, aura, tag, frost, lastWalk: 0, lean: 0, dieT: -1, foe };
+  root.userData = { body, torso, head, ant, bulb, eyes, glints, legs, arms, neural, skin, suit, ring, bubble, skull, aura, tag, frost, lastWalk: 0, lean: 0, dieT: -1, foe, cop };
   root.scale.setScalar(1.15);
   return root;
 }
@@ -695,14 +704,17 @@ export function createRenderer3D(canvas, hudParent, { onPanel } = {}) {
   const vaultGrp = new THREE.Group();
   vaultGrp.add(vault, door, dial, lamp, ...pips);
   const sackMat = new THREE.MeshStandardMaterial({ color: 0xc9a15a, roughness: 0.85 });
-  const bag = new THREE.Group();
-  const sackBody = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 10).scale(1, 0.9, 1), sackMat);
-  const sackNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.11, 0.14, 10), sackMat);
-  sackNeck.position.y = 0.22;
-  const sackBand = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.025, 6, 14).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: FLOORC.bank }));
-  sackBand.position.y = 0.18;
-  sackBody.castShadow = true;
-  bag.add(sackBody, sackNeck, sackBand);
+  const SACK = { body: new THREE.SphereGeometry(0.22, 14, 10).scale(1, 0.9, 1), neck: new THREE.CylinderGeometry(0.06, 0.11, 0.14, 10), band: new THREE.TorusGeometry(0.08, 0.025, 6, 14).rotateX(Math.PI / 2) };
+  const bandMat = new THREE.MeshBasicMaterial({ color: FLOORC.bank });
+  const makeSack = () => {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(SACK.body, sackMat), neck = new THREE.Mesh(SACK.neck, sackMat), band = new THREE.Mesh(SACK.band, bandMat);
+    neck.position.y = 0.22; band.position.y = 0.18;
+    body.castShadow = true;
+    g.add(body, neck, band);
+    return g;
+  };
+  const bag = makeSack();
   const carryRing = new THREE.Mesh(PG.ring, new THREE.MeshBasicMaterial({ color: FLOORC.bank }));
   carryRing.rotation.x = Math.PI / 2;
   carryRing.position.y = 0.05;
@@ -718,15 +730,61 @@ export function createRenderer3D(canvas, hudParent, { onPanel } = {}) {
   bankGrp.add(vaultGrp, bag, carryRing);
   const L_OK = new THREE.Color(FLOORC.bank), L_SHUT = new THREE.Color(0xe8453c), L_WARN = new THREE.Color(V_GOLD);
 
+  function updateVault(v, stocked) {
+    vaultGrp.position.set(v.x + 0.5, 0, v.y + 0.5);
+    pips.forEach((m, k) => { m.material = pipMat[stocked && k < v.hp ? 1 : 0]; });
+    lamp.material.color.copy(stocked ? L_OK : v.t > 0 && v.t <= 90 && (still || v.t % 16 < 9) ? L_WARN : L_SHUT);
+    dial.rotation.z = still || !stocked ? 0 : ((BANK_HITS - v.hp) * Math.PI) / 3;
+  }
+
+  const sacks = [], starTex = [1, 2, 3, 4, 5].map((n) => canvasTexture(32 * n, 32, (c) => {
+    for (let k = 0; k < n; k++) {
+      c.beginPath();
+      for (let j = 0; j < 10; j++) { const a = -Math.PI / 2 + (j * Math.PI) / 5, r = j % 2 ? 6 : 14; c.lineTo(16 + k * 32 + Math.cos(a) * r, 17 + Math.sin(a) * r); }
+      c.closePath();
+      c.fillStyle = FLOORC.star; c.fill();
+      c.lineWidth = 2.5; c.strokeStyle = "#000"; c.stroke();
+    }
+  }));
+  const starSprites = Array.from({ length: 4 }, () => { const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: starTex[0], transparent: true, depthWrite: false })); o.visible = false; bankGrp.add(o); return o; });
+  const dropMark = new THREE.Mesh(homeRing, new THREE.MeshBasicMaterial({ color: FLOORC.cash }));
+  dropMark.position.y = 0.05;
+  bankGrp.add(dropMark);
+
+  function updateWanted(s) {
+    const w = s.wanted;
+    updateVault(w.vault, w.vault.t === 0);
+    for (const g of homes) g.visible = false;
+    bag.visible = carryRing.visible = false;
+    while (sacks.length < w.bags.length && sacks.length < 16) { const g = makeSack(); bankGrp.add(g); sacks.push(g); }
+    sacks.forEach((g, k) => {
+      const b = w.bags[k];
+      g.visible = !!b;
+      if (!b) return;
+      const hot = s.flames.some((f) => f.x === b.x && f.y === b.y);
+      g.scale.setScalar(b.st ? 1.7 : 1.2);
+      g.position.set(b.x + 0.5, hot ? 0.9 : 0.3 + (still ? 0 : Math.abs(Math.sin(clk * 3 + b.x)) * 0.08), b.y + 0.5);
+    });
+    dropMark.visible = Array.isArray(w.next) && (still || s.tick % 20 < 14);
+    if (dropMark.visible) dropMark.position.set(w.next[0] + 0.5, 0.05, w.next[1] + 0.5);
+    starSprites.forEach((o, i) => {
+      const p = s.players[i], n = i < s.cfg.humans && p?.alive ? Math.min(5, w.stars[i] | 0) : 0;
+      o.visible = n > 0;
+      if (!n) return;
+      if (o.material.map !== starTex[n - 1]) { o.material.map = starTex[n - 1]; o.material.needsUpdate = true; }
+      o.scale.set(0.42 * n, 0.42, 1);
+      o.position.set(p.x / T, i === w.target ? 2.35 : 2.15, p.y / T);
+    });
+  }
+
   function updateBank(s) {
     const bk = s.bank;
-    bankGrp.visible = !!bk;
-    if (!bk) return;
-    vaultGrp.position.set(bk.x + 0.5, 0, bk.y + 0.5);
-    const stocked = bk.t === 0 && !bk.bag && bk.carrier < 0;
-    pips.forEach((m, k) => { m.material = pipMat[stocked && k < bk.hp ? 1 : 0]; });
-    lamp.material.color.copy(stocked ? L_OK : bk.t > 0 && bk.t <= 90 && (still || bk.t % 16 < 9) ? L_WARN : L_SHUT);
-    dial.rotation.z = still || !stocked ? 0 : ((BANK_HITS - bk.hp) * Math.PI) / 3;
+    bankGrp.visible = !!(bk || s.wanted);
+    for (const g of sacks) g.visible = false;
+    for (const o of starSprites) o.visible = false;
+    dropMark.visible = false;
+    if (!bk) { if (s.wanted) updateWanted(s); return; }
+    updateVault(bk, bk.t === 0 && !bk.bag && bk.carrier < 0);
     const tm = teamsOf(s);
     homes.forEach((g, i) => {
       const h = bk.home[i];
@@ -1113,7 +1171,7 @@ export function createRenderer3D(canvas, hudParent, { onPanel } = {}) {
 
   function updateHud(g, now) {
     const s = g.s, tm = teamsOf(s);
-    const one = (e) => `<span style="--c:${palette().suit[e.i]}" data-n="${view.cb ? e.i + 1 : ""}" class="${e.alive ? "" : "dead"} ${e.i === g.me ? "me" : ""}">${esc(e.name)} ${tm || e.score < 0 ? "" : e.score}${e.pts >= 0 ? `·${e.pts}` : ""}${e.i === g.me ? " (you)" : ""}</span>`;
+    const one = (e) => `<span style="--c:${palette().suit[e.i]}" data-n="${view.cb ? e.i + 1 : ""}" class="${e.alive ? "" : "dead"} ${e.i === g.me ? "me" : ""}">${esc(e.name)} ${tm || e.score < 0 ? "" : e.score}${e.pts >= 0 ? `·${e.stars >= 0 ? "$" : ""}${e.pts | 0}` : ""}${e.stars > 0 ? ` <i class="h3-stars">${"★".repeat(e.stars | 0)}</i>` : ""}${e.i === g.me ? " (you)" : ""}</span>`;
     const rows = hudEntries(g);
     const scores = tm
       ? [...new Set(rows.map((e) => e.team))].map((t) => {
@@ -1132,7 +1190,7 @@ export function createRenderer3D(canvas, hudParent, { onPanel } = {}) {
     const badge = dlss
       ? `<b>DLSS 6 ON</b><br>${!still && dlssT < GAG.checklist ? FAKE_FEATURES.map((f, i) => `${i < ticks ? "✔" : "…"} ${f}`).join("<br>") : `${opt.faces ? "Neural Faces™ · " : ""}Frame Gen ×${opt.fgen ? 6 : 1}`}<br>${live}`
       : `DLSS OFF · ${Math.round(fps)} FPS<br><small>click or press T to enable</small>`;
-    const out = g.me >= 0 && !s.done && s.players[g.me]?.alive === false && !g.banner;
+    const out = g.me >= 0 && !s.done && s.players[g.me]?.alive === false && !g.banner ? outText(s, g.me) : "";
     if (g.banner !== lastBanner) { lastBanner = g.banner; statN = 23 + ((Math.random() * 390) | 0); statK = (Math.random() * 3) | 0; }
     const stat = dlss && !g.retro && g.banner && (s.end >= 0 || s.done) ? statLine(statN, statK) : "";
     const dock = dockHtml(g);
@@ -1150,6 +1208,7 @@ export function createRenderer3D(canvas, hudParent, { onPanel } = {}) {
     elBanner.className = g.retro ? "h3-banner retro" : "h3-banner";
     elBanner.style.display = g.banner ? "block" : "none";
     elSpec.style.display = out ? "block" : "none";
+    if (out) elSpec.textContent = out;
   }
 
   function updateCall(g) {
@@ -1231,10 +1290,10 @@ export function createRenderer3D(canvas, hudParent, { onPanel } = {}) {
     const s = g.s, tm = teamsOf(s);
     curS = s;
     applyTheme(themeOf(s.cfg));
-    const nHum = humansOf(s);
+    const nHum = humansOf(s), cops = isCop(s);
     s.players.forEach((p, i) => {
-      if (players[i] && players[i].userData.foe !== (i >= nHum)) { scene.remove(players[i]); players[i] = null; }
-      if (!players[i] && !p.dormant) { players[i] = makePlayer(i, itemMats[7], auraMat, tagMats[i], i >= nHum); scene.add(players[i]); setDlss(dlss); }
+      if (players[i] && (players[i].userData.foe !== (i >= nHum) || players[i].userData.cop !== (cops && i >= nHum))) { scene.remove(players[i]); players[i] = null; }
+      if (!players[i] && !p.dormant) { players[i] = makePlayer(i, itemMats[7], auraMat, tagMats[i], i >= nHum, cops && i >= nHum); scene.add(players[i]); setDlss(dlss); }
     });
     observe(s, onEvent);
 
@@ -1325,8 +1384,8 @@ export function createRenderer3D(canvas, hudParent, { onPanel } = {}) {
       u.tag.visible = view.cb && !u.foe;
       if (u.pal !== palette() || u.cb !== view.cb) {
         u.pal = palette(); u.cb = view.cb;
-        u.suit.color.set(u.foe ? foeLook().suit : u.pal.suit[i]);
-        if (u.foe) u.ring.material.color.set(foeLook().ring);
+        u.suit.color.set(u.foe ? foeLook(u.cop).suit : u.pal.suit[i]);
+        if (u.foe) u.ring.material.color.set(foeLook(u.cop).ring);
       }
       u.ring.visible = u.foe || !!tm;
       if (tm && !u.foe) u.ring.material.color.set(teamInfo(tm[i]).col);
@@ -1336,6 +1395,7 @@ export function createRenderer3D(canvas, hudParent, { onPanel } = {}) {
       u.bubble.visible = (p.shield > 0 && !(p.shield < 60 && p.shield % 10 < 5)) || ghost;
       u.bubble.material.opacity = ghost && !(p.shield > 0) ? 0.12 : 0.28;
       u.skull.visible = u.aura.visible = !!p.curse;
+      if (u.cop) { const l = LIGHTS[sirenPhase(s.tick, i)]; u.bulb.material.color.set(l); u.bulb.material.emissive.set(l); }
       u.skull.position.y = 1.9 + Math.sin(now / 200) * 0.06;
       const moving = p.walk !== u.lastWalk;
       u.lastWalk = p.walk;

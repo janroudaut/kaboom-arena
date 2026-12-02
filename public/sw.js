@@ -1,4 +1,4 @@
-const CACHE = "kaboom-v33";
+const CACHE = "kaboom-v34";
 const FILES = [
   "/play/", "/play/index.html", "/manifest.webmanifest", "/icons/icon.svg", "/icons/icon-192.png", "/icons/icon-512.png",
   "/game/main.js", "/game/nav.js", "/game/home.js", "/game/sim.js", "/game/ai.js", "/game/render.js", "/game/input.js", "/game/net.js", "/game/netcode.js", "/game/lobby.js", "/game/emote.js", "/game/look.js", "/game/settings.js", "/game/haptics.js", "/game/ux.js", "/game/campaign.js", "/game/story.js", "/game/storyui.js", "/game/storyart.js", "/game/director.js", "/game/sound.js", "/game/music.js", "/game/audio.js", "/game/replay.js", "/game/replayui.js", "/game/daily.js", "/game/dailyui.js", "/game/sharecard.js",

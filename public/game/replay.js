@@ -1,11 +1,11 @@
-import { newGame, step, MODES, ABILITY_ID, SURV_SLOTS } from "./sim.js";
-import { THEMES, MODE_INFO, teamInfo } from "./look.js";
+import { newGame, step, MODES, ABILITY_ID, SURV_SLOTS, COP_SLOTS } from "./sim.js";
+import { THEMES, MODE_INFO, teamInfo, teamsOf } from "./look.js";
 import { LAYOUTS } from "./settings.js";
 import { BY_ID, ladder, fightOf } from "./campaign.js";
 import { cleanName } from "./lobby.js";
 
 // Bump when sim.js or the bot-independent rules change in a way that alters a recorded match: older replays are then refused.
-export const SIM_VERSION = 2;
+export const SIM_VERSION = 3;
 export const FORMAT = 1;
 export const MAX_ROUNDS = 40, MAX_TK = 108000, MAX_TOTAL = 600000, MAX_BYTES = 1 << 21, MAX_LINK = 8000, MAX_FRAGMENT = 70000;
 export const KEY_EVERY = 300;
@@ -38,7 +38,7 @@ export function cleanOpts(o) {
   return out;
 }
 
-const playersOf = (n, o) => n + (o.mode === "survival" ? SURV_SLOTS : 0);
+const playersOf = (n, o) => n + (o.mode === "survival" ? SURV_SLOTS : o.mode === "wanted" ? COP_SLOTS : 0);
 const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 
 // ---- recorder -------------------------------------------------------------------------------------------------
@@ -304,7 +304,7 @@ export function settle(g) {
     g.wait = 180;
     return true;
   }
-  const tm = s.cfg.teams, who = (id) => (tm ? `Team ${teamInfo(tm[id]).name}` : g.names[id]);
+  const tm = teamsOf(s), who = (id) => (tm ? `Team ${teamInfo(tm[id]).name}` : g.names[id]);
   award(g.scores, s);
   const champ = g.scores.findIndex((x) => x >= g.win);
   g.over = champ >= 0;

@@ -3,7 +3,7 @@
 import { W as GW, H as GH, T, SUDDEN, B_MINE, FLY_TICKS, SPIKE, TELE, POTATO_TICKS } from "./sim.js";
 import { placeBubble } from "./director.js";
 import { EMOTES, emoteLook } from "./emote.js";
-import { themeOf, teamInfo, teamsOf, curseText, hudEntries, bombPos, palette, view, mineSeen, abilityInfo, heldBombs, humansOf, foeLook, FLOORC, EVENT_INFO, spikePhase, eventText, modeText } from "./look.js";
+import { themeOf, teamInfo, teamsOf, curseText, hudEntries, bombPos, palette, view, mineSeen, abilityInfo, heldBombs, humansOf, foeLook, FLOORC, EVENT_INFO, spikePhase, eventText, modeText, isCop, LIGHTS, sirenPhase, outText } from "./look.js";
 import { ICONS } from "./render.js";
 import { cast, newRay, OX, OY, DX, DY, T as RT, SIDE, TILE, CELL, U, texU, planeOf, project, angDiff } from "./raycast.js";
 import { fps } from "./fpsinput.js";
@@ -27,7 +27,7 @@ export function createRendererFps(canvas) {
   const hit = newRay(), pl = { x: 0.5, y: 0.5 }, pr = new Float64Array(2), spot = { x: 0.5, y: 0.5, tail: true };
   const sh = new Uint32Array(256);
   let fogR = 0, fogG = 0, fogB = 0, fogPack = 0, ceilRgb = [0, 0, 0];
-  let thKey = "", T_ = null, palRef = null, P_ = null, F_ = null;
+  let thKey = "", T_ = null, palRef = null, P_ = null, F_ = null, C_ = null;
   const ringCache = new Map(), portraits = new Map(), faceCache = new Map(), digits = [0, 1, 2, 3].map(X.digitTex);
   const items = ICONS.map(X.fromCanvas);
   const shadow = X.shadowTex(), bigBomb = X.toCanvas(X.bigBombTex());
@@ -40,6 +40,10 @@ export function createRendererFps(canvas) {
   const sack = X.tex(16, 16, ["#000000", "#c9a15a", "#8a6a32", FLOORC.bank], (p) => {
     p.ellipse(8, 10, 6.5, 5.5, 2, 1); p.rect(6, 2, 4, 3, 1); p.rect(5, 4, 6, 1, 3); p.rect(7, 7, 2, 6, 4); p.rect(6, 8, 4, 1, 4); p.rect(6, 11, 4, 1, 4);
   });
+  const lights = LIGHTS.map((col) => X.auraTex(X.rgba(col, 150), X.rgba(col, 255)));
+  const starRow = [1, 2, 3, 4, 5].map((n) => X.tex(8 * n, 8, ["#000000", FLOORC.star], (p) => {
+    for (let k = 0; k < n; k++) { const x = k * 8; p.rect(x + 3, 0, 2, 8, 1); p.rect(x, 3, 8, 2, 1); p.rect(x + 1, 1, 6, 6, 1); p.rect(x + 3, 1, 2, 6, 2); p.rect(x + 1, 3, 6, 2, 2); p.rect(x + 2, 2, 4, 4, 2); }
+  }));
   const colCache = new Map(), teleCols = FLOORC.tele.map(X.columnTex);
   const OVT = X.floorOverlays(FLOORC).map((t) => t && new Int32Array(t.buffer));
   const ov = new Uint8Array(GW * GH), qk = new Uint8Array(GW * GH), shI = new Int32Array(sh.buffer);
@@ -86,6 +90,8 @@ export function createRendererFps(canvas) {
     const mk = (i, back, f) => X.playerTex(pal.suit[i], pal.dark[i], back, f);
     const fl = foeLook();
     F_ = [0, 1, 2, 3].map((k) => X.playerTex(fl.suit, fl.dark, k >> 1, k & 1));
+    const cl = foeLook(true);
+    C_ = [0, 1, 2, 3].map((k) => X.playerTex(cl.suit, cl.dark, k >> 1, k & 1));
     P_ = { body: [0, 1, 2, 3].map((i) => [mk(i, 0, 0), mk(i, 0, 1), mk(i, 1, 0), mk(i, 1, 1)]), hand: [0, 1, 2, 3].map((i) => X.toCanvas(X.handTex(pal.suit[i], pal.dark[i]))) };
     faceCache.clear();
   }
@@ -304,22 +310,29 @@ export function createRendererFps(canvas) {
     if (s.floor) for (let i = 0; i < GW * GH; i++) if (s.floor[i] >= TELE) add(teleCols[(s.floor[i] - TELE) % teleCols.length], (i % GW) + 0.5, ((i / GW) | 0) + 0.5, 0.45, 0.8, 0, 0, 1);
     const ev = s.event, evCol = ev && !ev.on && EVENT_INFO[ev.type]?.col;
     if (evCol && ev.tiles && ev.type !== "quake") for (let i = 0; i < ev.tiles.length; i++) beacon(ev.tiles[i][0] + 0.5, ev.tiles[i][1] + 0.5, evCol);
-    const dx = dirX, dy = dirY, humans = humansOf(s), po = s.potato, bk = s.bank;
+    const dx = dirX, dy = dirY, humans = humansOf(s), po = s.potato, bk = s.bank, wt = s.wanted, cops = isCop(s);
     if (bk?.bag) add(sack, bk.bag.x + 0.5, bk.bag.y + 0.5, 0.4, 0.4, 0, -0.01, 0);
+    if (wt) {
+      for (let i = 0; i < wt.bags.length; i++) add(sack, wt.bags[i].x + 0.5, wt.bags[i].y + 0.5, wt.bags[i].st ? 0.55 : 0.4, wt.bags[i].st ? 0.55 : 0.4, 0, -0.01, 0);
+      if (Array.isArray(wt.next) && (still || s.tick % 20 < 14)) beacon(wt.next[0] + 0.5, wt.next[1] + 0.5, FLOORC.cash);
+    }
     for (let i = 0; i < s.players.length; i++) {
       const p = s.players[i];
       if (i === meId || !p.alive || p.dormant) continue;
       const x = p.x / T, y = p.y / T, id = i & 3;
       const f = FACING[p.face & 3], back = f[0] * dx + f[1] * dy > 0.3 ? 2 : 0, foe = i >= humans;
       if (p.inv > 0 && !(tm && tm[i] === tm[meId])) continue;
-      add(foe ? F_[back + (p.walk % 14 < 7 ? 0 : 1)] : P_.body[id][back + (p.walk % 14 < 7 ? 0 : 1)], x, y, 0.57, 0.79, 0, 0, 0);
+      add(foe ? (cops ? C_ : F_)[back + (p.walk % 14 < 7 ? 0 : 1)] : P_.body[id][back + (p.walk % 14 < 7 ? 0 : 1)], x, y, 0.57, 0.79, 0, 0, 0);
+      if (foe && cops) add(lights[sirenPhase(s.tick, i)], x, y, 0.16, 0.2, 0.8, -0.02, 1);
+      const nst = wt && !foe ? Math.min(5, wt.stars[i] | 0) : 0;
+      if (nst) add(starRow[nst - 1], x, y, 0.16 * nst, 0.16, view.cb ? 1.02 : 0.92, -0.02, 1);
       if (po && po.holder === i) add(hotAura[!still && po.t < POTATO_TICKS / 4 && s.tick % 8 < 4 ? 1 : 0], x, y, 0.85, 1.0, -0.02, -0.01, 1);
       if (ev && ev.type === "swap" && !ev.on && (ev.a === i || ev.b === i)) beacon(x, y, evCol);
       if (bk && bk.carrier === i) add(sack, x, y, 0.32, 0.32, 0.82, -0.02, 0);
       if (p.fz > 0) add(frost, x, y, 0.85, 1.0, -0.02, -0.01, 1);
       add(shadow, x, y, 0.7, 0.14, 0, 0.03, 0);
       if (tm || foe) {
-        const col = foe ? foeLook().ring : teamInfo(tm[i]).col;
+        const col = foe ? foeLook(cops).ring : teamInfo(tm[i]).col;
         let r = ringCache.get(col);
         if (!r) ringCache.set(col, (r = X.ringTex(X.rgba(col))));
         add(r, x, y, 0.9, 0.2, 0, 0.02, 0);
@@ -356,7 +369,7 @@ export function createRendererFps(canvas) {
       rows.forEach((e, k) => {
         const x = 4 + k * w;
         mark(e, x);
-        txt(e.pts >= 0 ? `${e.score}/${e.pts}p` : `${e.name ? e.name.slice(0, w > 60 ? 8 : 5) + " " : ""}${e.score >= 0 ? e.score : ""}`, x + 10, 10, e.i === meId ? "#ffd23c" : "#fff");
+        txt(e.stars >= 0 ? `${e.score}/$${e.pts}` : e.pts >= 0 ? `${e.score}/${e.pts}p` : `${e.name ? e.name.slice(0, w > 60 ? 8 : 5) + " " : ""}${e.score >= 0 ? e.score : ""}`, x + 10, 10, e.i === meId ? "#ffd23c" : "#fff");
       });
     } else {
       [...new Set(rows.map((e) => e.team))].slice(0, 2).forEach((t, k) => {
@@ -376,7 +389,7 @@ export function createRendererFps(canvas) {
   function status(s) {
     const m = modeText(s), e = eventText(s);
     c.font = "bold 8px monospace";
-    if (m) { c.fillStyle = "#000b"; c.fillRect(2, 26, m.length * 5 + 6, 11); txt(m, 5, 35, s.hill ? FLOORC.hill : s.potato ? FLOORC.potato : s.bank ? FLOORC.bank : "#ff6a5c"); }
+    if (m) { c.fillStyle = "#000b"; c.fillRect(2, 26, m.length * 5 + 6, 11); txt(m, 5, 35, s.hill ? FLOORC.hill : s.potato ? FLOORC.potato : s.bank ? FLOORC.bank : s.wanted ? FLOORC.cash : "#ff6a5c"); }
     if (e) { c.fillStyle = "#000b"; c.fillRect(2, 37, e.length * 5 + 6, 11); txt(e, 5, 46, EVENT_INFO[s.event.type].col); }
   }
 
@@ -395,13 +408,15 @@ export function createRendererFps(canvas) {
       c.fillStyle = "#000"; c.fillRect(x0 + bp[0] * S, y0 + bp[1] * S, S, S);
       c.fillStyle = "#fff"; c.fillRect(x0 + bp[0] * S + 1, y0 + bp[1] * S + 1, S - 2, S - 2);
     }
+    c.fillStyle = FLOORC.cash;
+    if (s.wanted) for (const b of s.wanted.bags) c.fillRect(x0 + b.x * S + 1, y0 + b.y * S + 1, S - 2, S - 2);
     c.fillStyle = "#ff8a1a";
     for (let i = 0; i < s.flames.length; i++) c.fillRect(x0 + s.flames[i].x * S, y0 + s.flames[i].y * S, S, S);
     const suit = palette().suit;
     for (let i = 0; i < s.players.length; i++) {
       const q = s.players[i];
       if (!q.alive || q.dormant) continue;
-      c.fillStyle = i === me.id ? "#fff" : suit[i & 3];
+      c.fillStyle = i === me.id ? "#fff" : i >= humansOf(s) ? foeLook(isCop(s)).ring : suit[i & 3];
       const r = i === me.id ? 4 : 3;
       c.fillRect(x0 + (q.x / T) * S - r / 2, y0 + (q.y / T) * S - r / 2, r, r);
     }
@@ -457,6 +472,11 @@ export function createRendererFps(canvas) {
     const h = heldBombs(p), a = abilityInfo(p);
     if (h) { c.drawImage(ICONS[9 + h.ty], x, y - 1); txt(`x${h.n}`, x + 16, y + 10, "#fff"); x += 30; }
     if (a) txt(`${a.name} ${a.ready ? "READY" : `${a.secs}s`}`, cw - 4, y + 10, a.ready ? "#ffd23c" : "#fff", "right");
+    const w = s.wanted;
+    if (w && me.id < s.cfg.humans) {
+      const n = Math.min(5, w.stars[me.id] | 0);
+      for (let k = 0; k < 5; k++) { c.fillStyle = k < n ? FLOORC.star : "#fff3"; c.fillRect(4 + k * 7, vh + BAR - 4, 6, 3); }
+    }
   }
 
   function stat(x, y, ic, t) {
@@ -611,7 +631,7 @@ export function createRendererFps(canvas) {
       c.font = "bold 8px monospace";
       const cur = p.alive ? curseText(p) : "";
       if (cur) { c.fillStyle = "#000b"; c.fillRect(2, vh - 14, cur.length * 5 + 6, 11); txt(cur, 5, vh - 5, "#d58cff"); }
-      else if (!p.alive && !s.done && !g.banner) { c.fillStyle = "#000b"; c.fillRect(cw / 2 - 66, vh - 14, 132, 11); txt("You're out – spectating", cw / 2, vh - 5, "#fff", "center"); }
+      else if (!p.alive && !s.done && !g.banner) { const o = outText(s, g.me), ow = Math.max(132, o.length * 5 + 8); c.fillStyle = "#000b"; c.fillRect(cw / 2 - ow / 2, vh - 14, ow, 11); txt(o, cw / 2, vh - 5, s.wanted ? "#ff6a5c" : "#fff", "center"); }
       status(s);
       if (miniOn) minimap(s, p, th);
       banner(g);

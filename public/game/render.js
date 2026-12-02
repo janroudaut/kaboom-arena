@@ -1,7 +1,7 @@
 import { W, H, T, SUDDEN, ICE, CONV, SPIKE, TELE, POTATO_TICKS, HILL_GOAL, BANK_HITS, B_CLUSTER, B_MINE, B_ICE, B_MINI, FLY_TICKS, MINE_DELAY } from "./sim.js";
 import { placeBubble } from "./director.js";
 import { EMOTES, emoteLook } from "./emote.js";
-import { themeOf, teamInfo, teamsOf, curseText, hudEntries, bombPos, palette, view, humansOf, foeLook, FLOORC, EVENT_INFO, spikePhase, eventText, modeText, BOMB_INFO, ICE_FLAME, mineSeen, abilityInfo, heldBombs } from "./look.js";
+import { themeOf, teamInfo, teamsOf, curseText, hudEntries, bombPos, palette, view, humansOf, foeLook, FLOORC, EVENT_INFO, spikePhase, eventText, modeText, BOMB_INFO, ICE_FLAME, mineSeen, abilityInfo, heldBombs, isCop, LIGHTS, sirenPhase, outText } from "./look.js";
 
 export const CW = W * T, CH = H * T + 16;
 export const NAMES = ["White", "Black", "Red", "Blue"];
@@ -311,8 +311,8 @@ function tag(c, n, x, y) {
   c.fillStyle = "#fff"; c.fillText(n, x, y);
 }
 
-function player(c, p, v, team, tick, foe) {
-  const pal = palette(), fl = foeLook();
+function player(c, p, v, team, tick, foe, cop) {
+  const pal = palette(), fl = foeLook(cop);
   const suit = foe ? fl.suit : pal.suit[p.id], dark = foe ? fl.dark : pal.dark[p.id];
   const step = p.walk % 14 < 7 ? 1 : -1;
   const moving = p.walk !== p.lastWalk;
@@ -347,9 +347,15 @@ function player(c, p, v, team, tick, foe) {
   } else {
     c.fillStyle = dark; c.fillRect(x - 4, y - 8 - bob, 8, 5);
   }
-  if (foe) { c.fillStyle = "#efe6d0"; c.fillRect(x - 6, y - 14 - bob, 2, 4); c.fillRect(x + 4, y - 14 - bob, 2, 4); }
-  c.fillStyle = "#e8453c"; c.fillRect(x - 1, y - 13 - bob, 3, 3);
-  c.fillStyle = "#fff"; c.fillRect(x, y - 12 - bob, 1, 1);
+  if (cop) {
+    c.fillStyle = fl.cap; c.fillRect(x - 6, y - 12 - bob, 12, 3); c.fillRect(x - 7, y - 9 - bob, 14, 1);
+    c.fillStyle = "#ffd23c"; c.fillRect(x - 1, y - 11 - bob, 2, 1);
+    c.fillStyle = LIGHTS[sirenPhase(tick, p.id)]; c.fillRect(x - 1, y - 15 - bob, 3, 3);
+  } else {
+    if (foe) { c.fillStyle = "#efe6d0"; c.fillRect(x - 6, y - 14 - bob, 2, 4); c.fillRect(x + 4, y - 14 - bob, 2, 4); }
+    c.fillStyle = "#e8453c"; c.fillRect(x - 1, y - 13 - bob, 3, 3);
+    c.fillStyle = "#fff"; c.fillRect(x, y - 12 - bob, 1, 1);
+  }
   if (p.curse) c.drawImage(ICONS[7], x - 4.5, y - 27 + Math.round(Math.sin(tick / 5)), 9, 9);
   if (view.cb && !foe) tag(c, p.id + 1, x, y - 16 - bob);
   if (p.fz > 0) {
@@ -408,20 +414,58 @@ function bankFloor(c, s) {
     brackets(c, x, y, col);
     c.fillStyle = col; c.fillRect(x + 5, y + 6, 6, 1); c.fillRect(x + 5, y + 6, 1, 5); c.fillRect(x + 10, y + 6, 1, 5); c.fillRect(x + 7, y + 4, 2, 2);
   });
-  const x = bk.x * T, y = bk.y * T + TOP, [base, hi, lo, gold] = FLOORC.vault;
+  vaultTile(c, bk, bk.t === 0 && !bk.bag && bk.carrier < 0);
+}
+
+function vaultTile(c, v, stocked) {
+  const x = v.x * T, y = v.y * T + TOP, [base, hi, lo, gold] = FLOORC.vault;
   c.fillStyle = lo; c.fillRect(x, y, T, T);
   c.fillStyle = base; c.fillRect(x + 1, y + 1, T - 2, T - 3);
   c.fillStyle = hi; c.fillRect(x + 1, y + 1, T - 2, 1); c.fillRect(x + 1, y + 1, 1, T - 3);
   c.fillStyle = lo; c.fillRect(x + 3, y + 3, T - 6, T - 7);
-  const stocked = bk.t === 0 && !bk.bag && bk.carrier < 0;
   disc(c, x + 8, y + 7, 3, stocked ? gold : hi);
   c.fillStyle = lo; c.fillRect(x + 8, y + 5, 1, 2);
-  const lit = bk.t > 0 && bk.t <= 90 && (view.still || bk.t % 16 < 9);
+  const lit = v.t > 0 && v.t <= 90 && (view.still || v.t % 16 < 9);
   c.fillStyle = stocked ? FLOORC.bank : lit ? gold : "#e8453c"; c.fillRect(x + 12, y + 2, 2, 2);
   c.fillStyle = "#14141c";
-  const dmg = stocked ? BANK_HITS - bk.hp : 0;
+  const dmg = stocked ? BANK_HITS - v.hp : 0;
   if (dmg >= 1) { c.fillRect(x + 3, y + 2, 1, 3); c.fillRect(x + 4, y + 5, 1, 2); c.fillRect(x + 5, y + 7, 1, 2); }
   if (dmg >= 2) { c.fillRect(x + 12, y + 8, 1, 3); c.fillRect(x + 11, y + 11, 1, 2); c.fillRect(x + 10, y + 13, 1, 1); }
+}
+
+function stars(c, x, y, n) {
+  const x0 = x - (n * 6 - 1) / 2;
+  for (let k = 0; k < n; k++) {
+    const sx = Math.round(x0 + k * 6);
+    c.fillStyle = "#000"; c.fillRect(sx - 1, y - 1, 7, 7);
+    c.fillStyle = FLOORC.star; c.fillRect(sx + 2, y, 1, 5); c.fillRect(sx, y + 2, 5, 1); c.fillRect(sx + 1, y + 1, 3, 3); c.fillRect(sx, y + 4, 1, 1); c.fillRect(sx + 4, y + 4, 1, 1);
+  }
+}
+
+function wantedFloor(c, s) {
+  const w = s.wanted;
+  vaultTile(c, w.vault, w.vault.t === 0);
+  if (Array.isArray(w.next) && (view.still || s.tick % 20 < 14)) {
+    const x = w.next[0] * T, y = w.next[1] * T + TOP;
+    brackets(c, x, y, FLOORC.cash);
+    c.fillStyle = FLOORC.cash; c.fillRect(x + 7, y + 4, 2, 8); c.fillRect(x + 5, y + 5, 6, 1); c.fillRect(x + 5, y + 10, 6, 1);
+  }
+}
+
+function wantedOver(c, s) {
+  const w = s.wanted;
+  for (const b of w.bags) {
+    const x = b.x * T + 8, y = b.y * T + TOP + 9, hot = s.flames.some((f) => f.x === b.x && f.y === b.y);
+    if (hot) c.globalAlpha = 0.5;
+    if (b.st) disc(c, x, y, 8, "rgba(255,210,60,.35)");
+    c.fillStyle = "#0005"; c.fillRect(x - 5, y + 5, 10, 2);
+    sack(c, x, y - (hot || view.still ? 0 : Math.round(Math.sin((s.tick + b.x * 5) / 8))));
+    c.globalAlpha = 1;
+  }
+  for (let i = 0; i < s.cfg.humans; i++) {
+    const p = s.players[i], n = Math.min(5, w.stars[i] | 0);
+    if (p.alive && n) stars(c, Math.round(p.x), Math.max(Math.round(p.y) + TOP - 24 - (view.cb ? 9 : 0), TOP + 1), n);
+  }
 }
 
 function bankOver(c, s) {
@@ -580,8 +624,11 @@ function hud(c, g) {
       const x = 6 + k * (wide ? 118 : 58);
       mark(e, x);
       c.fillStyle = e.i === g.me ? "#ffd23c" : "#fff";
-      const sc = e.score < 0 ? "" : e.pts >= 0 ? `${e.score}·${e.pts}` : e.score;
-      c.fillText(`${e.name ? e.name.slice(0, wide ? 10 : e.pts >= 0 ? 3 : 6) + " " : ""}${sc}`, x + 11, 11);
+      const sc = e.score < 0 ? "" : e.pts >= 0 ? `${e.score}·${e.stars >= 0 ? "$" : ""}${e.pts}` : e.score;
+      const nl = wide ? 10 : e.stars >= 0 ? 0 : e.pts >= 0 ? 3 : 6;
+      c.fillText(`${e.name && nl ? e.name.slice(0, nl) + " " : ""}${sc}`, x + 11, 11);
+      c.fillStyle = FLOORC.star;
+      for (let k = 0; k < e.stars; k++) c.fillRect(x + 11 + k * 4, 13, 2, 2);
     });
   } else {
     [...new Set(rows.map((e) => e.team))].forEach((t, k) => {
@@ -598,8 +645,9 @@ function hud(c, g) {
   c.textAlign = "center";
   const pill = (x, w, y = TOP + 3) => { c.fillStyle = "#000b"; c.fillRect(x - w / 2, y, w, 11); };
   if (g.me >= 0 && !s.done && s.players[g.me]?.alive === false && !g.banner) {
-    pill(CW / 2, 132);
-    c.fillStyle = "#fff"; c.fillText("You're out – spectating", CW / 2, TOP + 12);
+    const out = outText(s, g.me);
+    pill(CW / 2, Math.max(132, out.length * 5 + 10));
+    c.fillStyle = s.wanted ? "#ff6a5c" : "#fff"; c.fillText(out, CW / 2, TOP + 12);
   }
   const cur = g.me >= 0 ? curseText(s.players[g.me]) : "";
   if (cur && s.players[g.me].alive) {
@@ -610,7 +658,7 @@ function hud(c, g) {
   const mt = modeText(s), et = eventText(s);
   if (mt) {
     pill(5 + mt.length * 2.5 + 3, mt.length * 5 + 6, CH - 14);
-    c.fillStyle = s.hill ? FLOORC.hill : s.potato ? FLOORC.potato : s.bank ? FLOORC.bank : "#ff6a5c"; c.fillText(mt, 8, CH - 5);
+    c.fillStyle = s.hill ? FLOORC.hill : s.potato ? FLOORC.potato : s.bank ? FLOORC.bank : s.wanted ? FLOORC.cash : "#ff6a5c"; c.fillText(mt, 8, CH - 5);
   }
   c.textAlign = "right";
   if (et) {
@@ -683,7 +731,7 @@ function emotes(c, g) {
 }
 
 export function draw(c, g) {
-  const s = g.s, th = themeOf(s.cfg), sp = sprites(th), tm = teamsOf(s), fl = s.floor, nh = humansOf(s);
+  const s = g.s, th = themeOf(s.cfg), sp = sprites(th), tm = teamsOf(s), fl = s.floor, nh = humansOf(s), cop = isCop(s);
   c.fillStyle = "#17171f";
   c.fillRect(0, 0, CW, CH);
 
@@ -702,6 +750,7 @@ export function draw(c, g) {
 
   if (s.hill) hillZone(c, s);
   if (s.bank) bankFloor(c, s);
+  else if (s.wanted) wantedFloor(c, s);
   if (s.event) eventTiles(c, s);
 
   for (const it of s.items) {
@@ -719,11 +768,12 @@ export function draw(c, g) {
   for (const p of [...s.players].filter((q) => q.alive).sort((a, b) => a.y - b.y)) {
     if (p.dash > 0) trail(c, p);
     if (p.inv > 0) c.globalAlpha = g.me < 0 || p.id === g.me || (tm && tm[p.id] === tm[g.me]) ? (!view.still && p.inv < 30 && p.inv % 6 < 3 ? 0.8 : 0.4) : 0.1;
-    player(c, p, p, tm ? tm[p.id] : undefined, s.tick, p.id >= nh);
+    player(c, p, p, tm ? tm[p.id] : undefined, s.tick, p.id >= nh, cop && p.id >= nh);
     c.globalAlpha = 1;
   }
   if (s.potato) potatoMark(c, s);
   if (s.bank) bankOver(c, s);
+  else if (s.wanted) wantedOver(c, s);
   if (s.event) eventOver(c, s);
 
   c.fillStyle = "#0e0e16"; c.fillRect(0, 0, CW, TOP);

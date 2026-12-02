@@ -32,7 +32,7 @@ Works on desktop, phone and tablet, installable as a PWA, and can keep the whole
 - **Rules**: grid arena, chain-reacting bombs, destructible walls, 8 power-ups (bomb, range, speed, kick, remote, pass, shield, skull curse), 5 layouts, 5 themes, 2 vs 2 teams.
 - **Floor tiles** (opt-in): ice you slide on, conveyor belts, teleporter pairs, timed spikes with a warning.
 - **Chaos events** (opt-in): bomb rain, item rain, quake, player swap and frenzy, each announced 1.5 s ahead.
-- **Game modes**: classic, **King of the Hill** (hold the moving 3x3 zone), **Hot Potato** (pass the fuse), **Survival** (waves of enemies), **Ka-Bank CTF** (crack the central vault, carry the loot to your hideout).
+- **Game modes**: classic, **King of the Hill** (hold the moving 3x3 zone), **Hot Potato** (pass the fuse), **Survival** (waves of enemies), **Ka-Bank CTF** (crack the central vault, carry the loot to your hideout), **Most Wanted** (grab cash and stars, outrun the police that hunt the most wanted).
 - **Special bombs and abilities** (opt-in): cluster, mine and frost bombs, glove (throw) and punch (knock), plus a second button with one move per fighter (Dash, Blink, Aegis, Vanish, Crack, Overload, Switcheroo, Sweep, Rise).
 - **Story mode**: nine fighters, a family tree of grudges, pre-fight banter, choices that change the next fight, three secret endings, a Story log, and **2-player co-op**.
 - **Four looks**: Classic pixel art (2D canvas), 3D (Three.js), **DLSS 6** (a deliberately over-the-top parody: bloom, reflections, "Neural Faces", fake frame generation, a fake control panel) and **Bomber Shooter**, a first-person raycaster over the same match.

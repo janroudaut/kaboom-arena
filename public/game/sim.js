@@ -49,11 +49,17 @@ export const TP_ARM = 20, TP_COOL = 60, CONV_SPEED = 0.5, CONV_BOMB_EVERY = 15, 
 export const TILES = { few: { ice: 1, conv: 1, pairs: 1, spikes: 2 }, many: { ice: 3, conv: 3, pairs: 2, spikes: 6 } };
 export const EVENTS = ["bombrain", "itemrain", "frenzy", "quake", "swap"];
 export const EVENT_WARN = 90, EVENT_FIRST = 600, FRENZY_TICKS = 600;
-export const MODES = ["classic", "hill", "potato", "survival", "bank"];
+export const MODES = ["classic", "hill", "potato", "survival", "bank", "wanted"];
 export const HILL_EVERY = 900, HILL_WARN = 90, HILL_GOAL = 30, HILL_TIME = 5400;
 export const POTATO_TICKS = 600, POTATO_COOL = 60, POTATO_RANGE = 3;
 export const SURV_SLOTS = 12, SURV_CAP = 8, SURV_EVERY = 1200, SURV_SHIELD = 120;
 export const BANK_HITS = 3, BANK_GOAL = 3, BANK_TIME = 7200, BANK_RESTOCK = 180, BANK_SLOW = 0.8, VAULT = [7, 6];
+export const WANTED_TIME = 9000, COP_SLOTS = 8, COP_TEAM = 4, BAG_CASH = 100, STASH_CASH = 500, BAG_EVERY = 360, BAG_WARN = 90, BAG_MAX = 12;
+export const STARS = [1, 3, 6, 10, 15], HEAT_MAX = 20, CALM_TICKS = 600, COOL_EVERY = 480, RESPAWN = 180, RESP_SHIELD = 120;
+export const COP_SHIELD = 120, COP_IDLE = 180, COP_EVERY = 60, COP_FAR = 6, STASH_RESTOCK = 900, BRICK_BAGS = 0.12;
+// Cop stats by the target's star count (index 0 unused).
+export const COP_SPEED = [1, 1, 1, 1.1, 1.2, 1.3], COP_RANGE = [2, 2, 3, 3, 4, 4], COP_BOMBS = [1, 1, 2, 2, 3, 3];
+const BAG_HIDDEN = -2;
 
 function mix(seed) {
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -134,6 +140,12 @@ export function newGame(nPlayers, seed = Date.now(), opts = {}) {
     cfg.teams = [...new Array(nPlayers).fill(0), ...new Array(SURV_SLOTS).fill(1)];
     cfg.friendlyFire = opts.friendlyFire ?? false;
   }
+  if (mode === "wanted") {
+    // Own team per criminal and one shared police team, so flames keep their owner (kill credit) and cops never hurt cops.
+    cfg.humans = nPlayers;
+    cfg.teams = [...Array.from({ length: nPlayers }, (_, i) => i), ...new Array(COP_SLOTS).fill(COP_TEAM)];
+    cfg.friendlyFire = false;
+  }
   const rand = rng(seed);
   const grid = new Array(W * H).fill(EMPTY);
   const hidden = new Array(W * H).fill(-1);
@@ -152,7 +164,7 @@ export function newGame(nPlayers, seed = Date.now(), opts = {}) {
     }
   }
   const [vx, vy] = VAULT;
-  if (mode === "bank") {
+  if (mode === "bank" || mode === "wanted") {
     // The vault is a HARD tile (solid for movement, blasts, bots and renderers); its plaza is cleared so every layout can reach and hit it.
     for (let y = vy - 2; y <= vy + 2; y++) for (let x = vx - 2; x <= vx + 2; x++) {
       const d = Math.abs(x - vx) + Math.abs(y - vy), i = y * W + x;
@@ -174,7 +186,7 @@ export function newGame(nPlayers, seed = Date.now(), opts = {}) {
   };
   const players = spawns.map(([x, y], id) => mk(id, x, y));
   const s = { tick: 0, grid, hidden, bombs: [], flames: [], items: [], players, sd: 0, end: -1, done: false, winner: -1, winnerTeam: -1, cfg, rs: Math.floor(rand() * 2 ** 31) };
-  if (tiles) s.floor = makeFloor(grid, tiles, mode === "bank" ? [...spawns, VAULT] : [...spawns, ...foes], rng(seed ^ 0x5bd1e995));
+  if (tiles) s.floor = makeFloor(grid, tiles, mode === "bank" || mode === "wanted" ? [...spawns, VAULT] : [...spawns, ...foes], rng(seed ^ 0x5bd1e995));
   if (cfg.chaos) { s.event = null; s.evAt = EVENT_FIRST + Math.floor(rng(seed ^ 0x9e3779b9)() * 360); }
   if (mode === "hill") {
     const [x, y] = hillSpot(s);
@@ -187,6 +199,12 @@ export function newGame(nPlayers, seed = Date.now(), opts = {}) {
   } else if (mode === "survival") {
     for (let k = 0; k < SURV_SLOTS; k++) players.push({ ...mk(nPlayers + k, 0, 0), x: 0, y: 0, alive: false, dormant: true });
     s.survival = { wave: 0, t: 0, next: 60 };
+  } else if (mode === "wanted") {
+    for (let k = 0; k < COP_SLOTS; k++) players.push({ ...mk(nPlayers + k, 0, 0), x: 0, y: 0, alive: false, dormant: true });
+    const r = rng(seed ^ 0x2545f491), z = () => new Array(nPlayers).fill(0);
+    for (let i = 0; i < W * H; i++) if (grid[i] === SOFT && hidden[i] < 0 && r() < BRICK_BAGS) hidden[i] = BAG_HIDDEN;
+    s.wanted = { cash: z(), heat: z(), stars: z(), calm: z(), resp: z(), why: z(), bags: [], next: null, t: BAG_EVERY, vault: { x: vx, y: vy, hp: BANK_HITS, t: 0 }, target: -1, idle: 0, cd: 0 };
+    s.score = s.wanted.cash;
   }
   return s;
 }
@@ -308,7 +326,8 @@ function explode(s, first) {
     if (!s.bombs.includes(b)) continue;
     s.bombs.splice(s.bombs.indexOf(b), 1);
     if (b.ty === B_CLUSTER) rings.push(b);
-    if (s.bank) vaultHit(s, b);
+    if (s.bank && vaultStocked(s.bank)) vaultHit(s, b, s.bank);
+    else if (s.wanted && s.wanted.vault.t === 0) vaultHit(s, b, s.wanted.vault);
     for (const [x, y] of blast(s, b.x, b.y, b.range)) {
       burned.add(y * W + x);
       const f = ff ? { x, y, t: FLAME } : { x, y, t: FLAME, o: b.owner };
@@ -325,8 +344,13 @@ function explode(s, first) {
   for (const i of burned) {
     if (s.grid[i] !== SOFT) continue;
     s.grid[i] = EMPTY;
-    if (s.hidden[i] >= 0) s.items.push({ x: i % W, y: Math.floor(i / W), type: s.hidden[i] });
+    reveal(s, i);
   }
+}
+
+function reveal(s, i) {
+  if (s.hidden[i] >= 0) s.items.push({ x: i % W, y: Math.floor(i / W), type: s.hidden[i] });
+  else if (s.hidden[i] === BAG_HIDDEN && s.wanted) dropBag(s, i % W, Math.floor(i / W), BAG_CASH);
 }
 
 // Tiles where a cluster bomb drops its mini-blasts (walkable, in the arena).
@@ -525,7 +549,7 @@ export function useAbility(s, p, host = false) {
       if (i < 0) return false;
       if (host) {
         s.grid[i] = EMPTY;
-        if (s.hidden[i] >= 0) s.items.push({ x: i % W, y: Math.floor(i / W), type: s.hidden[i] });
+        reveal(s, i);
       }
       break;
     }
@@ -645,7 +669,7 @@ function chaos(s) {
       const i = y * W + x;
       if (s.grid[i] !== SOFT) continue;
       s.grid[i] = EMPTY;
-      if (s.hidden[i] >= 0) s.items.push({ x, y, type: s.hidden[i] });
+      reveal(s, i);
     }
   } else if (e.type === "swap") {
     const a = s.players[e.a], b = s.players[e.b];
@@ -685,14 +709,13 @@ function hillTick(s) {
 
 const vaultStocked = (bk) => bk.t === 0 && !bk.bag && bk.carrier < 0 && bk.hp > 0;
 
-// Same reach as blast(): the vault is hit when a flame line gets to it before any wall, brick or bomb.
-function vaultHit(s, b) {
-  const bk = s.bank;
-  if (!vaultStocked(bk) || b.ty === B_ICE) return;
+// Same reach as blast(): the vault v ({x, y, hp}) is hit when a flame line gets to it before any wall, brick or bomb.
+function vaultHit(s, b, v) {
+  if (b.ty === B_ICE || v.hp <= 0) return;
   for (const [dx, dy] of DIRS) {
     for (let r = 1; r <= b.range; r++) {
       const x = b.x + dx * r, y = b.y + dy * r;
-      if (x === bk.x && y === bk.y) { bk.hp--; break; }
+      if (x === v.x && y === v.y) { v.hp--; break; }
       if (s.grid[y * W + x] !== EMPTY || s.bombs.some((o) => o.x === x && o.y === y)) break;
     }
   }
@@ -764,10 +787,153 @@ function waveTick(s) {
     && humans.every((p) => Math.abs(tileOf(p.x) - x) + Math.abs(tileOf(p.y) - y) >= 5)
     && foes.every((p) => Math.abs(tileOf(p.x) - x) + Math.abs(tileOf(p.y) - y) >= 2));
   for (let k = Math.min(1 + sv.wave, SURV_CAP - foes.length, slots.length); k > 0 && spots.length; k--) {
-    const [x, y] = spots.splice(Math.floor(roll(s) * spots.length), 1)[0], p = slots.shift();
-    Object.assign(p, { x: x * T + T / 2, y: y * T + T / 2, alive: true, dormant: false, bombs: 1, range: 2, speed: 1, face: 2, walk: 0,
-      kick: false, remote: false, pass: false, shield: SURV_SHIELD, curse: null, vx: 0, vy: 0, tp: 0, tpc: 0 },
-      s.cfg.bombs && EXTRA_BOMBS, s.cfg.abilities && EXTRA_ABIL);
+    const [x, y] = spots.splice(Math.floor(roll(s) * spots.length), 1)[0];
+    revive(s, slots.shift(), x, y, SURV_SHIELD);
+  }
+}
+
+function revive(s, p, x, y, shield) {
+  Object.assign(p, { x: x * T + T / 2, y: y * T + T / 2, alive: true, dormant: false, bombs: 1, range: 2, speed: 1, face: 2, walk: 0,
+    kick: false, remote: false, pass: false, shield, curse: null, vx: 0, vy: 0, tp: 0, tpc: 0 },
+    s.cfg.bombs && EXTRA_BOMBS, s.cfg.abilities && EXTRA_ABIL);
+}
+
+const dist = (p, x, y) => Math.abs(tileOf(p.x) - x) + Math.abs(tileOf(p.y) - y);
+const starsOf = (heat) => STARS.filter((h) => heat >= h).length;
+const freeTile = (s, x, y) => s.grid[y * W + x] === EMPTY && !s.bombs.some((b) => b.x === x && b.y === y) && !s.flames.some((f) => f.x === x && f.y === y);
+
+function dropBag(s, x, y, v, st) {
+  const w = s.wanted, b = w.bags.find((o) => o.x === x && o.y === y);
+  if (b) { b.v += v; if (st) b.st = 1; return; }
+  if (w.bags.length >= BAG_MAX) { w.bags[0].v += v; return; }
+  w.bags.push(st ? { x, y, v, st: 1 } : { x, y, v });
+}
+
+function addHeat(w, id, n) {
+  w.heat[id] = Math.min(HEAT_MAX, w.heat[id] + n);
+  w.stars[id] = starsOf(w.heat[id]);
+  w.calm[id] = 0;
+}
+
+// Most wanted living criminal: most stars, then most cash, then lowest id; -1 when nobody has a star.
+export function mostWanted(s) {
+  const w = s.wanted;
+  let best = -1;
+  for (let i = 0; i < s.cfg.humans; i++) {
+    if (!s.players[i].alive || !w.stars[i]) continue;
+    if (best < 0 || w.stars[i] > w.stars[best] || (w.stars[i] === w.stars[best] && w.cash[i] > w.cash[best])) best = i;
+  }
+  return best;
+}
+export const copsFor = (stars) => Math.min(COP_SLOTS, Math.ceil(1.5 * stars));
+
+// Host-only, like every Most Wanted rule.
+function wantedTick(s) {
+  const w = s.wanted, n = s.cfg.humans, r = () => roll(s);
+  if (--w.t === BAG_WARN) {
+    const free = emptyTiles(s).filter((i) => !w.bags.some((b) => b.y * W + b.x === i) && !s.players.some((p) => p.alive && dist(p, i % W, Math.floor(i / W)) < 2));
+    const i = free.length ? free[Math.floor(r() * free.length)] : -1;
+    w.next = i < 0 ? null : [i % W, Math.floor(i / W)];
+  }
+  if (w.t <= 0) {
+    if (w.next && freeTile(s, w.next[0], w.next[1])) dropBag(s, w.next[0], w.next[1], BAG_CASH);
+    w.next = null;
+    w.t = BAG_EVERY - 60 + Math.floor(r() * 120);
+  }
+  const v = w.vault;
+  if (v.t > 0) v.t--;
+  if (v.hp <= 0) {
+    const free = DIRS.map(([dx, dy]) => [v.x + dx, v.y + dy]).filter(([x, y]) => freeTile(s, x, y));
+    if (free.length) {
+      const [x, y] = free[Math.floor(r() * free.length)];
+      dropBag(s, x, y, STASH_CASH, true);
+      v.hp = BANK_HITS;
+      v.t = STASH_RESTOCK;
+    }
+  }
+  for (let k = w.bags.length - 1; k >= 0; k--) {
+    const b = w.bags[k];
+    if (s.flames.some((f) => f.x === b.x && f.y === b.y)) continue;
+    const p = s.players.find((q) => q.alive && q.id < n && tileOf(q.x) === b.x && tileOf(q.y) === b.y);
+    if (!p) continue;
+    w.cash[p.id] += b.v;
+    addHeat(w, p.id, b.st ? 3 : 1);
+    w.bags.splice(k, 1);
+  }
+  for (let i = 0; i < n; i++) {
+    const p = s.players[i];
+    if (!p.alive) {
+      if (w.resp[i] > 0 && --w.resp[i] === 0) respawn(s, p);
+      continue;
+    }
+    const c = ++w.calm[i];
+    if (w.stars[i] && c >= CALM_TICKS && (c - CALM_TICKS) % COOL_EVERY === 0) {
+      w.heat[i] = w.stars[i] > 1 ? STARS[w.stars[i] - 2] : 0;
+      w.stars[i]--;
+    }
+  }
+  police(s);
+}
+
+function respawn(s, p) {
+  const [cx, cy] = CORNERS[p.id], cops = s.players.filter((q) => q.alive && q.id >= s.cfg.humans);
+  const away = ([x, y]) => Math.min(99, ...cops.map((q) => dist(q, x, y)));
+  let spot = [cx, cy];
+  if (!freeTile(s, cx, cy) || away(spot) < COP_FAR) {
+    const list = SPOTS.filter(([x, y]) => freeTile(s, x, y));
+    if (list.length) spot = list.reduce((a, b) => (away(b) > away(a) ? b : a));
+  }
+  revive(s, p, spot[0], spot[1], RESP_SHIELD);
+}
+
+function police(s) {
+  const w = s.wanted, n = s.cfg.humans;
+  w.target = mostWanted(s);
+  const st = w.target >= 0 ? w.stars[w.target] : 0, want = copsFor(st);
+  const cops = s.players.filter((p) => p.id >= n && p.alive);
+  if (w.cd > 0) w.cd--;
+  for (const p of cops) { p.speed = COP_SPEED[st]; p.range = COP_RANGE[st]; p.bombs = COP_BOMBS[st]; }
+  if (cops.length > want) {
+    if (++w.idle < COP_IDLE) return;
+    w.idle = 0;
+    const tg = s.players[w.target];
+    const gone = want === 0 ? cops : [cops.reduce((a, b) => (tg && dist(b, tileOf(tg.x), tileOf(tg.y)) > dist(a, tileOf(tg.x), tileOf(tg.y)) ? b : a))];
+    for (const p of gone) Object.assign(p, { alive: false, dormant: true, x: 0, y: 0, shield: 0 });
+    return;
+  }
+  w.idle = 0;
+  if (cops.length === want || w.cd > 0) return;
+  const tg = s.players[w.target], slot = s.players.find((p) => p.id >= n && !p.alive);
+  const crooks = s.players.filter((p) => p.alive && p.id < n);
+  const spots = emptyTiles(s).filter((i) => {
+    const x = i % W, y = Math.floor(i / W);
+    return dist(tg, x, y) >= COP_FAR && crooks.every((p) => dist(p, x, y) >= 3) && !s.flames.some((f) => f.x === x && f.y === y);
+  });
+  if (!slot || !spots.length) { w.cd = COP_EVERY; return; }
+  const i = spots[Math.floor(roll(s) * spots.length)];
+  revive(s, slot, i % W, Math.floor(i / W), COP_SHIELD);
+  Object.assign(slot, { speed: COP_SPEED[st], range: COP_RANGE[st], bombs: COP_BOMBS[st] });
+  w.cd = COP_EVERY;
+}
+
+// Host-only, right after the deaths of this step: credit the kill from the flame owner, bust the victim.
+function wantedDeaths(s, was) {
+  const w = s.wanted, n = s.cfg.humans;
+  for (const p of s.players) {
+    if (p.alive || !was[p.id]) continue;
+    const tx = tileOf(p.x), ty = tileOf(p.y);
+    let k = -1;
+    for (const f of s.flames) if (f.x === tx && f.y === ty && !f.i && f.o >= 0 && (k < 0 || f.o < k)) k = f.o;
+    if (p.id >= n) {
+      if (k >= 0 && k < n) addHeat(w, k, 1);
+      continue;
+    }
+    if (k >= 0 && k < n && k !== p.id) addHeat(w, k, 2);
+    w.why[p.id] = k >= n ? 1 : 2;
+    w.resp[p.id] = RESPAWN;
+    const half = Math.floor(w.cash[p.id] / 2);
+    if (half > 0) { w.cash[p.id] -= half; dropBag(s, tx, ty, half); }
+    w.heat[p.id] = w.stars[p.id] = w.calm[p.id] = 0;
   }
 }
 
@@ -794,6 +960,11 @@ function endCheck(s) {
         w = [id, id >= 0 && s.cfg.teams ? teamOf(s, id) : -1];
       }
     }
+    if (mode === "wanted") {
+      if (s.tick < WANTED_TIME) return;
+      const c = s.wanted.cash, top = Math.max(...c);
+      w = [c.indexOf(top) === c.lastIndexOf(top) ? c.indexOf(top) : -1, -1];
+    }
     if (mode === "bank") {
       const tm = s.cfg.teams, sc = s.bank.score, tot = tm ? [0, 1].map((t) => sc.reduce((a, v, i) => a + (tm[i] === t ? v : 0), 0)) : sc;
       const top = Math.max(...tot);
@@ -818,6 +989,7 @@ export function step(s, inputs) {
   else if (s.potato) potatoTick(s);
   else if (s.bank) bankTick(s);
   else if (s.survival) waveTick(s);
+  else if (s.wanted && s.end < 0) wantedTick(s);
 
   for (const p of s.players) {
     if (!p.alive) continue;
@@ -837,7 +1009,7 @@ export function step(s, inputs) {
     }
     if (inp.act && p.ab) { inp.act = false; useAbility(s, p, true); }
     if (curseIs(p, "auto") && s.tick % AUTO_BOMB_EVERY === 0) placeBomb(s, p);
-    const it = s.items.findIndex((i) => i.x === tx && i.y === ty);
+    const it = s.wanted && p.id >= s.cfg.humans ? -1 : s.items.findIndex((i) => i.x === tx && i.y === ty);
     if (it >= 0) pickup(s, p, s.items.splice(it, 1)[0].type);
     if (p.shield > 0) p.shield--;
     if (p.curse && --p.curse.t <= 0) p.curse = null;
@@ -858,6 +1030,8 @@ export function step(s, inputs) {
   }
   s.flames = s.flames.filter((f) => --f.t > 0);
 
+  // Cash is frozen once the timer has picked the winner.
+  const was = s.wanted && s.end < 0 && s.players.map((p) => p.alive);
   const hurts = (f, p) => f.x === tileOf(p.x) && f.y === tileOf(p.y)
     && (s.cfg.friendlyFire || !s.cfg.teams || f.o === undefined || f.o === p.id || teamOf(s, f.o) !== teamOf(s, p.id));
   for (const p of s.players) {
@@ -871,6 +1045,7 @@ export function step(s, inputs) {
       if (p.alive && !p.shield && s.floor[i] === SPIKE && !spikeIn(s, i)) die(p);
     }
   }
+  if (was) wantedDeaths(s, was);
 
   if (s.end < 0) endCheck(s);
   else if (--s.end <= 0) s.done = true;
