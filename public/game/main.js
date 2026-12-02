@@ -64,6 +64,7 @@ function applyLook() {
   r3?.setStill(still);
   rf?.setStill(still);
   const m = settings.mode;
+  for (const b of $("modes").children) b.setAttribute("aria-checked", b.dataset.mode === m);
   $("soloLabel").textContent = m === "classic" ? "Solo vs bots" : m === "survival" ? "Solo · Survival vs waves" : `Solo · ${MODE_INFO[m].name}`;
   dirty = true;
   snd.sync();
@@ -143,6 +144,13 @@ async function dlssUi() {
   return ui6;
 }
 
+for (const [k, m] of Object.entries(MODE_INFO)) {
+  const b = Object.assign(document.createElement("button"), { textContent: m.short, title: m.name });
+  b.setAttribute("role", "radio");
+  b.dataset.mode = k;
+  b.onclick = () => { settings.mode = k; saveSettings(settings); markSettings(); applyLook(); };
+  $("modes").append(b);
+}
 for (const b of $("gfx").children) {
   b.onclick = () => {
     const was = gfx;

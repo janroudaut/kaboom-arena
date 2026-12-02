@@ -85,11 +85,11 @@ export const EVENT_INFO = {
   quake: { name: "QUAKE", col: "#d4a060" }, swap: { name: "SWAP", col: "#c06bff" },
 };
 export const MODE_INFO = {
-  classic: { name: "Classic" },
-  hill: { name: "King of the Hill", banner: "KING OF THE HILL" },
-  potato: { name: "Hot Potato", banner: "HOT POTATO" },
-  survival: { name: "Survival", banner: "SURVIVAL" },
-  bank: { name: "Ka-Bank CTF", banner: "KA-BANK CTF" },
+  classic: { name: "Classic", short: "Classic" },
+  hill: { name: "King of the Hill", short: "Hill", banner: "KING OF THE HILL" },
+  potato: { name: "Hot Potato", short: "Potato", banner: "HOT POTATO" },
+  survival: { name: "Survival", short: "Survival", banner: "SURVIVAL" },
+  bank: { name: "Ka-Bank CTF", short: "Ka-Bank", banner: "KA-BANK CTF" },
 };
 export const modeOf = (cfg) => (Object.hasOwn(MODE_INFO, cfg?.mode) ? cfg.mode : "classic");
 
