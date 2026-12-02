@@ -5,7 +5,7 @@ const stamp = (ts) => new Date(ts).toLocaleString([], { dateStyle: "medium", tim
 const clock = (ticks) => `${Math.floor(ticks / 3600)}:${String(Math.floor(ticks / 60) % 60).padStart(2, "0")}`;
 
 export const ERR = {
-  version: "This replay was made with an older version of the game and can't be played.",
+  version: "Sorry, this replay comes from an older version of the game and can't be played here. That version is still on GitHub (github.com/janroudaut/kaboom-arena) if you want to run it.",
   corrupt: "This replay is damaged or is not a Kaboom Arena replay.",
 };
 

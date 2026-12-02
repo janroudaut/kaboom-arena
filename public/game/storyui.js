@@ -7,6 +7,7 @@ try { store = localStorage; } catch {}
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const img = (id) => `<img src="/portraits/${id}.webp" width="256" height="256" alt="" data-p="${id}">`;
+const CHOICE_ART = { vendor: ["vendor-a", "vendor-b", "vendor-c", "vendor-d"] };
 const mini = (id) => `<img class="mini" src="/portraits/${id}.webp" width="48" height="48" alt="" data-p="${id}">`;
 const cap = (id) => `${esc(BY_ID[id].name)}<small>${esc(TEXT[id].epithet)}</small>`;
 const SECRETS = ENDINGS.slice(1);
@@ -143,9 +144,13 @@ export function createStoryUI({ root, show, fight, home, reduced, blip = () => {
 
   const names = (c) => ({ me: BY_ID[st.run.id].name, foe: BY_ID[ladder(st.run.id)[st.run.i]].name, prev: BY_ID[ladder(st.run.id)[Math.max(0, st.run.i - 1)]].name });
 
+  let art = "";
+  const artOf = (c) => (CHOICE_ART[c.id] ? `<figure class="cart">${img(art)}</figure>` : "");
+
   function choice(c) {
-    const t = CHOICE_TEXT[c.id], v = names(c), f = BY_ID[st.run.id];
-    go("pick", `<h2 class="st-head">${esc(t.title)}</h2>${box([{ text: fillText(t.text, v) }])}
+    const t = CHOICE_TEXT[c.id], v = names(c), f = BY_ID[st.run.id], a = CHOICE_ART[c.id];
+    art = a ? a[Math.floor(Math.random() * a.length)] : "";
+    go("pick", `${artOf(c)}<h2 class="st-head">${esc(t.title)}</h2>${box([{ text: fillText(t.text, v) }])}
       <div class="st-btns pick">${t.opts.map((o, k) => `<button class="arc" data-act="ans" data-k="${k}" ${k === 0 ? "data-pri" : ""}>${esc(fillText(o, v))}</button>`).join("")}</div>`, { c: f.color });
   }
 
@@ -155,7 +160,7 @@ export function createStoryUI({ root, show, fight, home, reduced, blip = () => {
     if (quiet) return step();
     sfx("choice");
     const t = CHOICE_TEXT[c.id], notes = effectNotes(c.opts[k]);
-    go("res", `<h2 class="st-head">${esc(t.title)}</h2>${box([{ text: fillText(t.res[k], names(c)) }])}
+    go("res", `${artOf(c)}<h2 class="st-head">${esc(t.title)}</h2>${box([{ text: fillText(t.res[k], names(c)) }])}
       <div class="dim">${notes.length ? esc(`Next fight: ${notes.join(" · ").toLowerCase()}`) : "Nothing changes. Or does it?"}</div>${btn("vs", "Next", "pri adv")}`);
   }
 
