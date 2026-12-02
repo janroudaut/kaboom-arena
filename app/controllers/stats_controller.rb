@@ -13,7 +13,6 @@ class StatsController < ApplicationController
 
   def page(d)
     live, totals = d[:live], d[:totals]
-    up = Time.now.to_i - d[:since]
     tiles = [ [ "Connections", live[:connections] ], [ "Rooms", live[:rooms] ], [ "Playing", live[:playing] ],
               [ "Public", live[:public] ], [ "Players", live[:players] ], [ "Spectators", live[:spectators] ] ]
     counters, refused = totals.sort.partition { |k, _| !k.start_with?("refused ") }
@@ -25,7 +24,7 @@ class StatsController < ApplicationController
     end
     <<~HTML
       <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-      <meta name="robots" content="noindex"><title>Kaboom Arena stats</title><style>
+      <meta name="robots" content="noindex"><title>Kaboom Arena stats</title><link rel="icon" href="/icons/icon.svg" type="image/svg+xml"><link rel="icon" href="/icons/favicon-32.png" type="image/png"><style>
       :root { color-scheme: dark; --bg:#0e0e1a; --panel:#17172a; --line:#2a2a44; --fg:#f2f1ff; --mute:#a9a8c8; --acc:#ffd23c; }
       body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui, sans-serif; }
       main { max-width:960px; margin:0 auto; padding:24px 16px 48px; }
@@ -42,7 +41,6 @@ class StatsController < ApplicationController
       .cols { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:10px; }
       </style></head><body><main>
       <h1>Kaboom Arena: online play</h1>
-      <p class="sub">Up #{up / 86_400}d #{up % 86_400 / 3600}h #{up % 3600 / 60}m. Counters reset on each deploy. <a href="/stats">Refresh</a> · <a href="/stats.json">JSON</a></p>
       <h2>Right now</h2>
       <div class="tiles">#{tiles.map { |l, v| %(<div class="tile"><b>#{v.to_i}</b><span>#{l}</span></div>) }.join}</div>
       <p class="sub" style="margin-top:8px">Modes in open rooms: #{h(live[:modes].map { |m, n| "#{m} #{n}" }.join(", ").presence || "none")}</p>
@@ -50,7 +48,7 @@ class StatsController < ApplicationController
       <div class="box"><div class="chart" role="img" aria-label="Online matches per hour">#{bars.join}</div>
       <div class="axis"><span>#{Stats::HOURS} h ago</span><span>now</span></div></div>
       <div class="cols">
-      <div><h2>Since boot</h2><div class="box"><table>#{rows(counters)}</table></div></div>
+      <div><h2>Since boot</h2><div class="box"><table>#{counters.empty? ? "<tr><td>Nothing yet</td><td></td></tr>" : rows(counters)}</table></div></div>
       <div><h2>Relay refusals</h2><div class="box"><table>#{refused.empty? ? "<tr><td>None</td><td></td></tr>" : rows(refused.map { |k, v| [ k.delete_prefix("refused "), v ] })}</table></div></div>
       </div></main></body></html>
     HTML
