@@ -55,7 +55,8 @@ test("extras settings: mode, tiles and chaos are validated and reach newGame", (
   assert.deepEqual([DEFAULTS.mode, DEFAULTS.tiles, DEFAULTS.chaos], ["classic", "off", false]);
   assert.deepEqual(sanitize({ mode: "survival", tiles: "many", chaos: true }), { ...DEFAULTS, mode: "survival", tiles: "many", chaos: true });
   assert.deepEqual(sanitize({ mode: "__proto__", tiles: "lots", chaos: "yes" }), DEFAULTS);
-  assert.deepEqual(FIELDS.find((f) => f.key === "mode").opts.map(([v]) => v), ["classic", "hill", "potato", "survival"]);
+  assert.deepEqual(FIELDS.find((f) => f.key === "mode").opts.map(([v]) => v), ["classic", "hill", "potato", "survival", "bank"]);
+  assert.equal(sanitize({ mode: "bank" }).mode, "bank");
   const plain = newGame(4, 3, roundOpts(DEFAULTS, 4).opts);
   assert.deepEqual(plain, newGame(4, 3, roundOpts(DEFAULTS, 4, () => 0).opts));
   assert.equal(plain.floor, undefined);

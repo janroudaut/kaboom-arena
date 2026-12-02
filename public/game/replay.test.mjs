@@ -50,7 +50,7 @@ function replayAll(match) {
 const COMBOS = [
   [2, 11, {}], [4, 12, { layout: "maze", teams: [0, 1, 0, 1] }], [4, 13, { tiles: "many", chaos: true }], [4, 14, { bombs: true, abilities: true, tiles: "few" }],
   [3, 15, { mode: "hill" }], [4, 16, { mode: "potato", powerups: false }], [2, 17, { mode: "survival" }], [4, 18, { chaos: true, bombs: true, abilities: ["blink", "dash", "veil", "sweep"], mode: "hill" }],
-  [1, 19, { mode: "survival", tiles: "many" }],
+  [1, 19, { mode: "survival", tiles: "many" }], [4, 20, { mode: "bank", teams: [0, 1, 0, 1], tiles: "few" }], [2, 21, { mode: "bank", layout: "cross" }],
 ];
 
 test("replay re-simulates every recorded match to the same state hash", () => {

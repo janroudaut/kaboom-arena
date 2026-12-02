@@ -5,7 +5,7 @@ import { BY_ID, ladder, fightOf } from "./campaign.js";
 import { cleanName } from "./lobby.js";
 
 // Bump when sim.js or the bot-independent rules change in a way that alters a recorded match: older replays are then refused.
-export const SIM_VERSION = 1;
+export const SIM_VERSION = 2;
 export const FORMAT = 1;
 export const MAX_ROUNDS = 40, MAX_TK = 108000, MAX_TOTAL = 600000, MAX_BYTES = 1 << 21, MAX_LINK = 8000, MAX_FRAGMENT = 70000;
 export const KEY_EVERY = 300;

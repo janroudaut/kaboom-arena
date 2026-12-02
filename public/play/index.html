@@ -275,6 +275,8 @@
   .dim { color: #fff9; font-size: 8px; }
   .vs { display: flex; align-items: center; justify-content: center; gap: 8px; width: min(100%, 640px); }
   .vs figure { margin: 0; flex: 0 1 220px; min-width: 0; }
+  .cart { margin: 0 auto 14px; width: min(192px, 28vh); }
+  .cart img { display: block; width: 100%; height: auto; image-rendering: pixelated; box-shadow: 0 -4px #2fa8a0, 0 4px #2fa8a0, -4px 0 #2fa8a0, 4px 0 #2fa8a0; }
   .vs img { box-shadow: 0 -4px var(--c), 0 4px var(--c), -4px 0 var(--c), 4px 0 var(--c); }
   .vs .flip img { transform: scaleX(-1); }
   .vs figcaption { margin-top: 12px; font-size: 10px; }
@@ -440,7 +442,7 @@
     <div class="hint" id="offStatus" role="status">Saves every file (3D, portraits) so the game works without a connection. Updates are downloaded in the background too.</div>
     <button id="vibTest" class="alt chip">Test vibration</button>
     <div class="hint" id="vibStatus" role="status"></div>
-    <div class="hint">Teams need 4 players (P1 + P3 vs P2 + P4). Online: your settings apply when you host. Survival is 1-4 humans against waves of enemies (no bots to pick, no rounds: the score is the waves survived). King of the Hill and Hot Potato are played against bots.</div>
+    <div class="hint">Teams need 4 players (P1 + P3 vs P2 + P4). Online: your settings apply when you host. Survival is 1-4 humans against waves of enemies (no bots to pick, no rounds: the score is the waves survived). King of the Hill, Hot Potato and Ka-Bank CTF are played against bots.</div>
     <div class="row"><button id="setReset" class="alt">Reset to defaults</button><button id="setBack">Done</button></div>
   </div>
 </div>
@@ -557,6 +559,7 @@
       <li><b>Hill</b> stand alone in the 3x3 zone to score: 30 points wins</li>
       <li><b>Potato</b> the holder explodes when the fuse ends: touch someone to pass it</li>
       <li><b>Survival</b> enemy waves with red rings: last as long as you can</li>
+      <li><b>Ka-Bank CTF</b> blast the vault in the middle 3 times, grab the loot and walk it to your corner hideout (you move slower while carrying it). Carrier down = loot dropped. 3 deliveries wins, or most after 2 minutes</li>
     </ul>
     <div class="label">Online</div>
     <ul class="keys">

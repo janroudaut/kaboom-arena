@@ -85,6 +85,7 @@ const THEME_FLAVOUR = {
 const MODE_FLAVOUR = {
   hill: { tempo: 1.04 },
   potato: { tempo: 1.12, floor: 1 },
+  bank: { tempo: 1.08 },
   survival: { style: "epic", floor: 1 },
 };
 

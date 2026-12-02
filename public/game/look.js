@@ -1,4 +1,4 @@
-import { W, KICK_EVERY, spikeIn, SPIKE_ON, SPIKE_WARN, ABILITIES, B_MINE, MINE_DELAY } from "./sim.js";
+import { W, KICK_EVERY, spikeIn, SPIKE_ON, SPIKE_WARN, ABILITIES, B_MINE, MINE_DELAY, BANK_TIME } from "./sim.js";
 
 // ground/speck: 2 checker shades; hard: [base, hi, lo, face, faceHi, faceLo, stud]; soft: [base, brick, highlight].
 // d3: ground colours + speckle, hard colour/metalness, soft [base, hue, sat, light], background, hemisphere [sky, ground, k], sun [colour, k].
@@ -78,7 +78,7 @@ export const FLOORC = {
   conv: { base: "#3c3c4c", edge: "#24242f", arrow: "#ffd23c" },
   tele: ["#c06bff", "#2ee6a6", "#ff9a3c", "#ff6ab0"],
   spike: { plate: "#2e2e3a", tip: "#b8b8c8", warn: "#ffb02a", hot: "#ff3b30" },
-  hill: "#ffd23c", next: "#ffffff", potato: "#ff8a2a",
+  hill: "#ffd23c", next: "#ffffff", potato: "#ff8a2a", bank: "#5ee08a", vault: ["#5b6270", "#8d96a8", "#2f343e", "#ffd23c"],
 };
 export const EVENT_INFO = {
   bombrain: { name: "BOMB RAIN", col: "#ff4a3c" }, itemrain: { name: "ITEM RAIN", col: "#4ade80" }, frenzy: { name: "FRENZY", col: "#ff3d8a" },
@@ -89,6 +89,7 @@ export const MODE_INFO = {
   hill: { name: "King of the Hill", banner: "KING OF THE HILL" },
   potato: { name: "Hot Potato", banner: "HOT POTATO" },
   survival: { name: "Survival", banner: "SURVIVAL" },
+  bank: { name: "Ka-Bank CTF", banner: "KA-BANK CTF" },
 };
 export const modeOf = (cfg) => (Object.hasOwn(MODE_INFO, cfg?.mode) ? cfg.mode : "classic");
 
@@ -111,16 +112,24 @@ export function modeText(s) {
   if (s?.survival) return `WAVE ${s.survival.wave || "1 IN"}${s.survival.wave ? " · NEXT" : ""} ${secs(s.survival.next)}s`;
   if (s?.hill) return `HILL MOVES ${secs(s.hill.t)}s`;
   if (s?.potato) return `POTATO ${secs(s.potato.t)}s`;
+  if (s?.bank) return `${bankState(s.bank)} · ${secs(BANK_TIME - s.tick)}s`;
   return "";
+}
+
+export function bankState(bk) {
+  if (bk.carrier >= 0) return "LOOT ON THE MOVE";
+  if (bk.bag) return "LOOT DROPPED";
+  if (bk.t > 0) return `VAULT RESTOCKS ${secs(bk.t)}s`;
+  return `VAULT ${bk.hp | 0}/3`;
 }
 
 const CURSE_NAMES = { slow: "SLOW", fast: "HYPER", reverse: "REVERSED", nobomb: "NO BOMBS", auto: "BOMB SPAM" };
 export const curseText = (p) => (p?.curse ? `${CURSE_NAMES[p.curse.type] ?? "CURSED"} ${Math.ceil((p.curse.t | 0) / 60)}s` : "");
 
 // HUD rows in display order (team members grouped when teams are on).
-// score is -1 when wins do not apply (survival); pts are the hill points.
+// score is -1 when wins do not apply (survival); pts are the hill points or bank deliveries.
 export function hudEntries(g) {
-  const tm = teamsOf(g.s), n = humansOf(g.s), surv = !!g.s.survival, hill = g.s.hill?.score;
+  const tm = teamsOf(g.s), n = humansOf(g.s), surv = !!g.s.survival, hill = g.s.hill?.score ?? g.s.bank?.score;
   const rows = [];
   g.s.players.forEach((p, i) => {
     if (i < n) rows.push({ i, alive: p.alive, name: g.names?.[i] ?? "", score: surv ? -1 : Number(g.scores?.[i]) | 0, pts: hill ? hill[i] | 0 : -1, team: tm ? tm[i] : -1 });

@@ -1,6 +1,6 @@
 import {
   W, H, T, blast, doomed, spikeIn, KICK, REMOTE, SKULL, ICE, CONV, SPIKE, TELE, POTATO_RANGE, B_CLUSTER, B_MINE, B_ICE, B_MINI, MINE_DELAY, CLUSTER_DELAY,
-  RISE_FUSE, THROW_TILES, ringOf, blinkTile, crackAt, swapTarget, sweepable, landing, canLift, ABILITIES,
+  RISE_FUSE, THROW_TILES, BANK_SLOW, ringOf, blinkTile, crackAt, swapTarget, sweepable, landing, canLift, ABILITIES,
 } from "./sim.js";
 
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
@@ -96,7 +96,7 @@ export function think(s, id, rand = Math.random, level = "normal") {
   if (lv.idle && rand() < lv.idle) return {};
   if (p.fz > 0) return ABILITIES[p.ab]?.[0] === "aegis" && !p.cd ? { act: true } : {};
   const me = { x: Math.floor(p.x / T), y: Math.floor(p.y / T) };
-  const ticksPerTile = (T / p.speed) * 1.5;
+  const ticksPerTile = (T / (p.speed * (s.bank?.carrier === id ? BANK_SLOW : 1))) * 1.5;
   const flee = (tm, strict) => {
     const slick = (x, y) => s.floor?.[idx(x, y)] === ICE || s.floor?.[idx(x, y)] - CONV < 4 && s.floor?.[idx(x, y)] >= CONV;
     const timed = (x, y, depth) => depth * ticksPerTile < tm[idx(x, y)] - lv.margin && (!strict || !slick(x, y));
@@ -150,6 +150,48 @@ export function think(s, id, rand = Math.random, level = "normal") {
     const h = s.players[po.holder];
     const r = bfs(s, me, (x, y) => safe(x, y) && Math.max(Math.abs(Math.floor(h.x / T) - x), Math.abs(Math.floor(h.y / T) - y)) > HOLDER_FLEE, safe);
     if (r) return go(steer(r.dir));
+  }
+
+  const bk = s.bank;
+  if (bk) {
+    const here = s.bombs.some((b) => b.x === me.x && b.y === me.y);
+    const bombAndRun = () => {
+      if (here || s.bombs.filter((b) => b.owner === id && solidBomb(b)).length >= p.bombs) return null;
+      const esc = flee(dangerMap(s, { x: me.x, y: me.y, range: p.range, t: 150, ty: p.spn > 0 ? p.sp : undefined }, undefined, p), true);
+      return esc ? { ...go(steer(esc.dir)), bomb: true } : null;
+    };
+    if (bk.carrier === id) {
+      const r = bfs(s, me, (x, y) => bk.home.some(([hx, hy], h) => hx === x && hy === y && team(h) === team(id)), safe);
+      if (r) return go(steer(r.dir));
+    } else if (bk.bag) {
+      const r = bfs(s, me, (x, y) => x === bk.bag.x && y === bk.bag.y, safe);
+      if (r) return go(steer(r.dir));
+    } else if (bk.carrier >= 0 && team(bk.carrier) !== team(id)) {
+      const c = s.players[bk.carrier], qx = Math.floor(c.x / T), qy = Math.floor(c.y / T);
+      if ((qx === me.x || qy === me.y) && Math.abs(qx - me.x) + Math.abs(qy - me.y) <= p.range && rand() < lv.bombP) {
+        const o = bombAndRun();
+        if (o) return o;
+      }
+      const r = bfs(s, me, (x, y) => x === qx && y === qy, safe);
+      if (r) return go(steer(r.dir));
+    } else if (bk.carrier < 0) {
+      // A tile in line with the vault whose flame line reaches it.
+      const hits = (x, y) => {
+        if (x !== bk.x && y !== bk.y) return false;
+        const d = Math.abs(x - bk.x) + Math.abs(y - bk.y), sx = Math.sign(bk.x - x), sy = Math.sign(bk.y - y);
+        if (d > p.range) return false;
+        for (let k = 1; k < d; k++) if (s.grid[idx(x + sx * k, y + sy * k)] !== 0 || s.bombs.some((b) => b.x === x + sx * k && b.y === y + sy * k)) return false;
+        return true;
+      };
+      if (hits(me.x, me.y) && bk.t === 0 && bk.hp > 0 && rand() < lv.bombP) {
+        const o = bombAndRun();
+        if (o) return o;
+      }
+      if (!hits(me.x, me.y)) {
+        const r = bfs(s, me, (x, y) => hits(x, y) && safe(x, y), safe);
+        if (r) return go(steer(r.dir));
+      } else if (bk.t > 0) return go({});
+    }
   }
 
   if (lv.grabP >= 1 || rand() < lv.grabP) {

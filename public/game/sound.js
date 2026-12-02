@@ -71,7 +71,7 @@ export function createSoundObserver() {
   const alive = new Uint8Array(MAXP), shield = new Int16Array(MAXP), tpc = new Int16Array(MAXP), tp = new Int16Array(MAXP), ice = new Uint8Array(MAXP);
   const cd = new Int16Array(MAXP), fz = new Uint8Array(MAXP);
   let maxFa = 0, hot = 0, minis = 0;
-  let tick = -1, n = 0, sd = 0, end = -1, slides = 0, minT = 9999, evIdx = -1, evT = 0, evOn = false, wave = 0, hx = -1, hy = -1, hsum = 0, holder = -1, lastBeep = 0;
+  let tick = -1, n = 0, sd = 0, end = -1, slides = 0, minT = 9999, evIdx = -1, evT = 0, evOn = false, wave = 0, hx = -1, hy = -1, hsum = 0, holder = -1, lastBeep = 0, vhp = -1, carrier = -1, dsum = 0;
   let cs = null, cc = null, con = null, walls = 0, wallX = 0;
 
   const cb = (kind, a, b, c) => {
@@ -118,6 +118,10 @@ export function createSoundObserver() {
     hsum = 0;
     if (s.hill) for (const v of s.hill.score) hsum += v;
     holder = s.potato ? s.potato.holder : -1;
+    const bk = s.bank;
+    vhp = bk ? bk.hp : -1; carrier = bk ? bk.carrier : -1;
+    dsum = 0;
+    if (bk) for (const v of bk.score) dsum += v;
     if (s.potato && s.potato.t > lastBeep) lastBeep = s.potato.t;
   }
 
@@ -202,6 +206,14 @@ export function createSoundObserver() {
       if (holder >= 0 && po.holder !== holder && s.players[holder]?.alive) on("pass", s.players[po.holder].x / T, 1);
       const period = po.t > 300 ? 60 : po.t > 150 ? 30 : po.t > 60 ? 15 : 8;
       if (lastBeep - po.t >= period && po.t > 0) { on("potbeep", s.players[po.holder].x / T, 1 - po.t / 600); lastBeep = po.t; }
+    }
+    const bk = s.bank;
+    if (bk && vhp >= 0) {
+      let sum = 0;
+      for (const v of bk.score) sum += v;
+      if (sum > dsum) on("hillpt", -1, 1);
+      else if (bk.carrier >= 0 && bk.carrier !== carrier) on("pass", s.players[bk.carrier].x / T, 1);
+      if (bk.hp < vhp) on("wall", bk.x, 1);
     }
     if (s.survival && s.survival.wave > wave && wave >= 0) on("wave", -1, 1);
     remember(s);

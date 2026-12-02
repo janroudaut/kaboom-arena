@@ -1,4 +1,4 @@
-import { W, H, T, SUDDEN, ICE, CONV, SPIKE, TELE, POTATO_TICKS, HILL_GOAL, B_CLUSTER, B_MINE, B_ICE, B_MINI, FLY_TICKS, MINE_DELAY } from "./sim.js";
+import { W, H, T, SUDDEN, ICE, CONV, SPIKE, TELE, POTATO_TICKS, HILL_GOAL, BANK_HITS, B_CLUSTER, B_MINE, B_ICE, B_MINI, FLY_TICKS, MINE_DELAY } from "./sim.js";
 import { placeBubble } from "./director.js";
 import { EMOTES, emoteLook } from "./emote.js";
 import { themeOf, teamInfo, teamsOf, curseText, hudEntries, bombPos, palette, view, humansOf, foeLook, FLOORC, EVENT_INFO, spikePhase, eventText, modeText, BOMB_INFO, ICE_FLAME, mineSeen, abilityInfo, heldBombs } from "./look.js";
@@ -389,6 +389,58 @@ function hillZone(c, s) {
   if (Array.isArray(h.next) && (view.still || s.tick % 20 < 14)) zone(c, h.next[0], h.next[1], s.grid, "rgba(255,255,255,.1)", FLOORC.next, DASH);
 }
 
+// Money sack, centred on (x, y); 9 px wide.
+function sack(c, x, y) {
+  c.fillStyle = "#000"; c.fillRect(x - 5, y - 3, 10, 8); c.fillRect(x - 3, y - 6, 6, 3);
+  c.fillStyle = "#c9a15a"; c.fillRect(x - 4, y - 2, 8, 6); c.fillRect(x - 2, y - 5, 4, 3);
+  c.fillStyle = "#8a6a32"; c.fillRect(x - 3, y - 3, 6, 1);
+  c.fillStyle = FLOORC.bank; c.fillRect(x - 1, y - 1, 2, 4); c.fillRect(x - 2, y, 4, 1); c.fillRect(x - 2, y + 2, 4, 1);
+}
+
+const ownerCol = (s, id) => { const tm = teamsOf(s); return tm ? teamInfo(tm[id]).col : palette().suit[id]; };
+
+// Hideouts (spawn corners) under everything, vault overlay on its HARD tile.
+function bankFloor(c, s) {
+  const bk = s.bank;
+  bk.home.forEach(([hx, hy], id) => {
+    const x = hx * T, y = hy * T + TOP, col = ownerCol(s, id);
+    c.fillStyle = "#fff4"; c.fillRect(x + 1, y + 1, T - 2, T - 2);
+    brackets(c, x, y, col);
+    c.fillStyle = col; c.fillRect(x + 5, y + 6, 6, 1); c.fillRect(x + 5, y + 6, 1, 5); c.fillRect(x + 10, y + 6, 1, 5); c.fillRect(x + 7, y + 4, 2, 2);
+  });
+  const x = bk.x * T, y = bk.y * T + TOP, [base, hi, lo, gold] = FLOORC.vault;
+  c.fillStyle = lo; c.fillRect(x, y, T, T);
+  c.fillStyle = base; c.fillRect(x + 1, y + 1, T - 2, T - 3);
+  c.fillStyle = hi; c.fillRect(x + 1, y + 1, T - 2, 1); c.fillRect(x + 1, y + 1, 1, T - 3);
+  c.fillStyle = lo; c.fillRect(x + 3, y + 3, T - 6, T - 7);
+  const stocked = bk.t === 0 && !bk.bag && bk.carrier < 0;
+  disc(c, x + 8, y + 7, 3, stocked ? gold : hi);
+  c.fillStyle = lo; c.fillRect(x + 8, y + 5, 1, 2);
+  const lit = bk.t > 0 && bk.t <= 90 && (view.still || bk.t % 16 < 9);
+  c.fillStyle = stocked ? FLOORC.bank : lit ? gold : "#e8453c"; c.fillRect(x + 12, y + 2, 2, 2);
+  c.fillStyle = "#14141c";
+  const dmg = stocked ? BANK_HITS - bk.hp : 0;
+  if (dmg >= 1) { c.fillRect(x + 3, y + 2, 1, 3); c.fillRect(x + 4, y + 5, 1, 2); c.fillRect(x + 5, y + 7, 1, 2); }
+  if (dmg >= 2) { c.fillRect(x + 12, y + 8, 1, 3); c.fillRect(x + 11, y + 11, 1, 2); c.fillRect(x + 10, y + 13, 1, 1); }
+}
+
+function bankOver(c, s) {
+  const bk = s.bank;
+  if (bk.bag) {
+    const x = bk.bag.x * T + 8, y = bk.bag.y * T + TOP + 9, landing = s.flames.some((f) => f.x === bk.bag.x && f.y === bk.bag.y);
+    if (landing) c.globalAlpha = 0.5;
+    c.fillStyle = "#0005"; c.fillRect(x - 5, y + 5, 10, 2);
+    sack(c, x, y - (landing || view.still ? 0 : Math.round(Math.sin(s.tick / 8))));
+    c.globalAlpha = 1;
+  }
+  const p = bk.carrier >= 0 && s.players[bk.carrier];
+  if (p?.alive) {
+    const x = Math.round(p.x), y = Math.round(p.y) + TOP;
+    c.strokeStyle = FLOORC.bank; c.lineWidth = 1; c.beginPath(); c.ellipse(x, y + 6, 8, 3, 0, 0, 7); c.stroke();
+    sack(c, x, Math.max(y - 22, TOP + 7));
+  }
+}
+
 function brackets(c, x, y, col) {
   c.fillStyle = col;
   for (const sx of [0, T - 4]) for (const sy of [0, T - 1]) c.fillRect(x + sx, y + sy, 4, 1);
@@ -535,9 +587,11 @@ function hud(c, g) {
     [...new Set(rows.map((e) => e.team))].forEach((t, k) => {
       const x0 = 5 + k * 100, ti = teamInfo(t), mem = rows.filter((e) => e.team === t);
       c.fillStyle = ti.col;
-      c.fillText(`${ti.name.toUpperCase()} ${mem[0].score}`, x0, 11);
-      mem.forEach((e, j) => mark(e, x0 + 36 + j * 18));
-      c.fillRect(x0, 14, 36 + mem.length * 18, 1);
+      const pts = mem[0].pts >= 0 ? `·${mem.reduce((a, e) => a + e.pts, 0)}` : "", label = `${ti.name.toUpperCase()} ${mem[0].score}${pts}`;
+      const lw = Math.max(36, Math.ceil(c.measureText(label).width) + 4);
+      c.fillText(label, x0, 11);
+      mem.forEach((e, j) => mark(e, x0 + lw + j * 18));
+      c.fillRect(x0, 14, lw + mem.length * 18, 1);
     });
   }
 
@@ -556,7 +610,7 @@ function hud(c, g) {
   const mt = modeText(s), et = eventText(s);
   if (mt) {
     pill(5 + mt.length * 2.5 + 3, mt.length * 5 + 6, CH - 14);
-    c.fillStyle = s.hill ? FLOORC.hill : s.potato ? FLOORC.potato : "#ff6a5c"; c.fillText(mt, 8, CH - 5);
+    c.fillStyle = s.hill ? FLOORC.hill : s.potato ? FLOORC.potato : s.bank ? FLOORC.bank : "#ff6a5c"; c.fillText(mt, 8, CH - 5);
   }
   c.textAlign = "right";
   if (et) {
@@ -647,6 +701,7 @@ export function draw(c, g) {
   }
 
   if (s.hill) hillZone(c, s);
+  if (s.bank) bankFloor(c, s);
   if (s.event) eventTiles(c, s);
 
   for (const it of s.items) {
@@ -668,6 +723,7 @@ export function draw(c, g) {
     c.globalAlpha = 1;
   }
   if (s.potato) potatoMark(c, s);
+  if (s.bank) bankOver(c, s);
   if (s.event) eventOver(c, s);
 
   c.fillStyle = "#0e0e16"; c.fillRect(0, 0, CW, TOP);

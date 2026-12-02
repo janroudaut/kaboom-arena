@@ -9,7 +9,7 @@ class RoomRegistry
   LIST_MAX = 20
   LIST_TTL = 1800 # a public room stays listed this long after being made public
   IDLE_TTL = 7200 # rooms with no relayed message for this long are dropped lazily
-  MODES = %w[classic hill potato survival].freeze
+  MODES = %w[classic hill potato survival bank].freeze
   TILES = %w[off few many].freeze
   NAME_MAX = 12
 

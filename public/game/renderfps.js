@@ -37,6 +37,9 @@ export function createRendererFps(canvas) {
   const shield = [X.auraTex(X.rgba("#5adcff", 72), X.rgba("#c8f8ff", 200)), X.auraTex(X.rgba("#5adcff", 26), X.rgba("#c8f8ff", 110))];
   const curse = X.auraTex(X.rgba("#be3cff", 80), X.rgba("#dc8cff", 180));
   const hotAura = [FLOORC.potato, "#ff3b30"].map((col) => X.auraTex(X.rgba(col, 90), X.rgba(col, 220)));
+  const sack = X.tex(16, 16, ["#000000", "#c9a15a", "#8a6a32", FLOORC.bank], (p) => {
+    p.ellipse(8, 10, 6.5, 5.5, 2, 1); p.rect(6, 2, 4, 3, 1); p.rect(5, 4, 6, 1, 3); p.rect(7, 7, 2, 6, 4); p.rect(6, 8, 4, 1, 4); p.rect(6, 11, 4, 1, 4);
+  });
   const colCache = new Map(), teleCols = FLOORC.tele.map(X.columnTex);
   const OVT = X.floorOverlays(FLOORC).map((t) => t && new Int32Array(t.buffer));
   const ov = new Uint8Array(GW * GH), qk = new Uint8Array(GW * GH), shI = new Int32Array(sh.buffer);
@@ -162,8 +165,8 @@ export function createRendererFps(canvas) {
 
   function buildOv(s) {
     nOv = nQk = 0;
-    const fl = s.floor, h = s.hill, e = s.event;
-    if (!fl && !h && !(e && e.type === "quake" && e.t > 0)) return;
+    const fl = s.floor, h = s.hill, e = s.event, bk = s.bank;
+    if (!fl && !h && !bk && !(e && e.type === "quake" && e.t > 0)) return;
     ov.fill(0); qk.fill(0);
     if (fl) {
       convOff = still ? 0 : s.tick & 15;
@@ -184,6 +187,7 @@ export function createRendererFps(canvas) {
       zone(h.x, h.y, n > 1 ? X.OV_HOT : X.OV_HILL);
       if (Array.isArray(h.next) && (still || s.tick % 20 < 14)) zone(h.next[0], h.next[1], X.OV_NEXT);
     }
+    if (bk) for (let i = 0; i < bk.home.length; i++) { ov[bk.home[i][1] * GW + bk.home[i][0]] = X.OV_NEXT; nOv++; }
     if (e && e.type === "quake" && e.t > 0 && e.tiles && (still || (e.t >> 2) & 1)) {
       for (let i = 0; i < e.tiles.length; i++) { qk[e.tiles[i][1] * GW + e.tiles[i][0]] = 1; nQk++; }
     }
@@ -300,7 +304,8 @@ export function createRendererFps(canvas) {
     if (s.floor) for (let i = 0; i < GW * GH; i++) if (s.floor[i] >= TELE) add(teleCols[(s.floor[i] - TELE) % teleCols.length], (i % GW) + 0.5, ((i / GW) | 0) + 0.5, 0.45, 0.8, 0, 0, 1);
     const ev = s.event, evCol = ev && !ev.on && EVENT_INFO[ev.type]?.col;
     if (evCol && ev.tiles && ev.type !== "quake") for (let i = 0; i < ev.tiles.length; i++) beacon(ev.tiles[i][0] + 0.5, ev.tiles[i][1] + 0.5, evCol);
-    const dx = dirX, dy = dirY, humans = humansOf(s), po = s.potato;
+    const dx = dirX, dy = dirY, humans = humansOf(s), po = s.potato, bk = s.bank;
+    if (bk?.bag) add(sack, bk.bag.x + 0.5, bk.bag.y + 0.5, 0.4, 0.4, 0, -0.01, 0);
     for (let i = 0; i < s.players.length; i++) {
       const p = s.players[i];
       if (i === meId || !p.alive || p.dormant) continue;
@@ -310,6 +315,7 @@ export function createRendererFps(canvas) {
       add(foe ? F_[back + (p.walk % 14 < 7 ? 0 : 1)] : P_.body[id][back + (p.walk % 14 < 7 ? 0 : 1)], x, y, 0.57, 0.79, 0, 0, 0);
       if (po && po.holder === i) add(hotAura[!still && po.t < POTATO_TICKS / 4 && s.tick % 8 < 4 ? 1 : 0], x, y, 0.85, 1.0, -0.02, -0.01, 1);
       if (ev && ev.type === "swap" && !ev.on && (ev.a === i || ev.b === i)) beacon(x, y, evCol);
+      if (bk && bk.carrier === i) add(sack, x, y, 0.32, 0.32, 0.82, -0.02, 0);
       if (p.fz > 0) add(frost, x, y, 0.85, 1.0, -0.02, -0.01, 1);
       add(shadow, x, y, 0.7, 0.14, 0, 0.03, 0);
       if (tm || foe) {
@@ -370,7 +376,7 @@ export function createRendererFps(canvas) {
   function status(s) {
     const m = modeText(s), e = eventText(s);
     c.font = "bold 8px monospace";
-    if (m) { c.fillStyle = "#000b"; c.fillRect(2, 26, m.length * 5 + 6, 11); txt(m, 5, 35, s.hill ? FLOORC.hill : s.potato ? FLOORC.potato : "#ff6a5c"); }
+    if (m) { c.fillStyle = "#000b"; c.fillRect(2, 26, m.length * 5 + 6, 11); txt(m, 5, 35, s.hill ? FLOORC.hill : s.potato ? FLOORC.potato : s.bank ? FLOORC.bank : "#ff6a5c"); }
     if (e) { c.fillStyle = "#000b"; c.fillRect(2, 37, e.length * 5 + 6, 11); txt(e, 5, 46, EVENT_INFO[s.event.type].col); }
   }
 

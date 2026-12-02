@@ -34,7 +34,7 @@ export function release(slots, names, cid, started) {
   return i;
 }
 
-const MODES = ["classic", "hill", "potato", "survival"], TILES = ["off", "few", "many"];
+const MODES = ["classic", "hill", "potato", "survival", "bank"], TILES = ["off", "few", "many"];
 
 // Public room list from the server: nothing is trusted, every field is rebuilt.
 export function cleanRooms(raw) {

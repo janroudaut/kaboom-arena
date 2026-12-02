@@ -49,10 +49,11 @@ export const TP_ARM = 20, TP_COOL = 60, CONV_SPEED = 0.5, CONV_BOMB_EVERY = 15, 
 export const TILES = { few: { ice: 1, conv: 1, pairs: 1, spikes: 2 }, many: { ice: 3, conv: 3, pairs: 2, spikes: 6 } };
 export const EVENTS = ["bombrain", "itemrain", "frenzy", "quake", "swap"];
 export const EVENT_WARN = 90, EVENT_FIRST = 600, FRENZY_TICKS = 600;
-export const MODES = ["classic", "hill", "potato", "survival"];
+export const MODES = ["classic", "hill", "potato", "survival", "bank"];
 export const HILL_EVERY = 900, HILL_WARN = 90, HILL_GOAL = 30, HILL_TIME = 5400;
 export const POTATO_TICKS = 600, POTATO_COOL = 60, POTATO_RANGE = 3;
 export const SURV_SLOTS = 12, SURV_CAP = 8, SURV_EVERY = 1200, SURV_SHIELD = 120;
+export const BANK_HITS = 3, BANK_GOAL = 3, BANK_TIME = 7200, BANK_RESTOCK = 180, BANK_SLOW = 0.8, VAULT = [7, 6];
 
 function mix(seed) {
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -107,7 +108,7 @@ function makeFloor(grid, kind, spots, r) {
 }
 
 // Opt-in extras (all resolved into cfg only when non-default, so the plain cfg is unchanged):
-// tiles "few"|"many" -> s.floor; chaos true -> s.event/s.evAt; mode "hill"|"potato"|"survival" -> s.hill/s.potato/s.survival;
+// tiles "few"|"many" -> s.floor; chaos true -> s.event/s.evAt; mode "hill"|"potato"|"survival"|"bank" -> s.hill/s.potato/s.survival/s.bank;
 // bombs true -> special bombs, glove, punch (player.sp/spn/fz/gl/pn, bomb.ty); abilities true or [ability keys by player] -> player.ab/cd/inv/dash.
 const EXTRA_BOMBS = { sp: 0, spn: 0, fz: 0, gl: false, pn: false };
 const EXTRA_ABIL = { cd: 0, inv: 0, dash: 0 };
@@ -150,6 +151,16 @@ export function newGame(nPlayers, seed = Date.now(), opts = {}) {
       }
     }
   }
+  const [vx, vy] = VAULT;
+  if (mode === "bank") {
+    // The vault is a HARD tile (solid for movement, blasts, bots and renderers); its plaza is cleared so every layout can reach and hit it.
+    for (let y = vy - 2; y <= vy + 2; y++) for (let x = vx - 2; x <= vx + 2; x++) {
+      const d = Math.abs(x - vx) + Math.abs(y - vy), i = y * W + x;
+      if (d === 1 || (d <= 2 && grid[i] === SOFT)) { grid[i] = EMPTY; hidden[i] = -1; }
+    }
+    grid[vy * W + vx] = HARD;
+    hidden[vy * W + vx] = -1;
+  }
   const abil = Array.isArray(opts.abilities) ? opts.abilities.map((k) => ABILITY_ID[k] | 0) : SLOT_ABILITY;
   const mk = (id, x, y) => {
     const p = {
@@ -163,14 +174,17 @@ export function newGame(nPlayers, seed = Date.now(), opts = {}) {
   };
   const players = spawns.map(([x, y], id) => mk(id, x, y));
   const s = { tick: 0, grid, hidden, bombs: [], flames: [], items: [], players, sd: 0, end: -1, done: false, winner: -1, winnerTeam: -1, cfg, rs: Math.floor(rand() * 2 ** 31) };
-  if (tiles) s.floor = makeFloor(grid, tiles, [...spawns, ...foes], rng(seed ^ 0x5bd1e995));
+  if (tiles) s.floor = makeFloor(grid, tiles, mode === "bank" ? [...spawns, VAULT] : [...spawns, ...foes], rng(seed ^ 0x5bd1e995));
   if (cfg.chaos) { s.event = null; s.evAt = EVENT_FIRST + Math.floor(rng(seed ^ 0x9e3779b9)() * 360); }
   if (mode === "hill") {
     const [x, y] = hillSpot(s);
     s.hill = { x, y, t: HILL_EVERY, next: null, score: players.map(() => 0), acc: players.map(() => 0) };
     s.score = s.hill.score;
   } else if (mode === "potato") s.potato = { holder: Math.floor(roll(s) * nPlayers), t: POTATO_TICKS, cd: 0 };
-  else if (mode === "survival") {
+  else if (mode === "bank") {
+    s.bank = { x: vx, y: vy, hp: BANK_HITS, t: 0, bag: null, carrier: -1, home: spawns.map(([x, y]) => [x, y]), score: players.map(() => 0) };
+    s.score = s.bank.score;
+  } else if (mode === "survival") {
     for (let k = 0; k < SURV_SLOTS; k++) players.push({ ...mk(nPlayers + k, 0, 0), x: 0, y: 0, alive: false, dormant: true });
     s.survival = { wave: 0, t: 0, next: 60 };
   }
@@ -203,7 +217,7 @@ function blocked(s, p, x, y) {
 
 const curseIs = (p, type) => p.curse?.type === type;
 const frenzy = (s) => s.event?.type === "frenzy" && s.event.on > 0;
-const speedOf = (s, p) => (curseIs(p, "slow") ? 0.5 : curseIs(p, "fast") ? 2.5 : p.speed) * (frenzy(s) ? 1.5 : 1);
+const speedOf = (s, p) => (curseIs(p, "slow") ? 0.5 : curseIs(p, "fast") ? 2.5 : p.speed) * (frenzy(s) ? 1.5 : 1) * (s.bank?.carrier === p.id ? BANK_SLOW : 1);
 const die = (p) => { p.alive = false; p.shield = 0; p.curse = null; };
 
 function move(s, p, dx, dy, sp) {
@@ -294,6 +308,7 @@ function explode(s, first) {
     if (!s.bombs.includes(b)) continue;
     s.bombs.splice(s.bombs.indexOf(b), 1);
     if (b.ty === B_CLUSTER) rings.push(b);
+    if (s.bank) vaultHit(s, b);
     for (const [x, y] of blast(s, b.x, b.y, b.range)) {
       burned.add(y * W + x);
       const f = ff ? { x, y, t: FLAME } : { x, y, t: FLAME, o: b.owner };
@@ -668,6 +683,48 @@ function hillTick(s) {
   if (inside.length === 1 && ++h.acc[inside[0].id] >= 60) { h.acc[inside[0].id] = 0; h.score[inside[0].id]++; }
 }
 
+const vaultStocked = (bk) => bk.t === 0 && !bk.bag && bk.carrier < 0 && bk.hp > 0;
+
+// Same reach as blast(): the vault is hit when a flame line gets to it before any wall, brick or bomb.
+function vaultHit(s, b) {
+  const bk = s.bank;
+  if (!vaultStocked(bk) || b.ty === B_ICE) return;
+  for (const [dx, dy] of DIRS) {
+    for (let r = 1; r <= b.range; r++) {
+      const x = b.x + dx * r, y = b.y + dy * r;
+      if (x === bk.x && y === bk.y) { bk.hp--; break; }
+      if (s.grid[y * W + x] !== EMPTY || s.bombs.some((o) => o.x === x && o.y === y)) break;
+    }
+  }
+}
+
+function bankTick(s) {
+  const bk = s.bank;
+  if (bk.carrier >= 0) {
+    const c = s.players[bk.carrier], cx = tileOf(c.x), cy = tileOf(c.y);
+    if (!c.alive) { bk.bag = { x: cx, y: cy }; bk.carrier = -1; }
+    else if (bk.home.some(([x, y], id) => x === cx && y === cy && teamOf(s, id) === teamOf(s, c.id))) {
+      bk.score[c.id]++;
+      bk.carrier = -1;
+      bk.t = BANK_RESTOCK;
+    }
+  }
+  if (bk.t > 0) bk.t--;
+  if (bk.hp <= 0 && !bk.bag && bk.carrier < 0) {
+    const free = DIRS.map(([dx, dy]) => [bk.x + dx, bk.y + dy]).filter(([x, y]) => s.grid[y * W + x] === EMPTY && !s.bombs.some((b) => b.x === x && b.y === y));
+    if (free.length) {
+      const [x, y] = free[Math.floor(roll(s) * free.length)];
+      bk.bag = { x, y };
+      bk.hp = BANK_HITS;
+    }
+  }
+  const bag = bk.bag;
+  if (bag && !s.flames.some((f) => f.x === bag.x && f.y === bag.y)) {
+    const p = s.players.find((q) => q.alive && tileOf(q.x) === bag.x && tileOf(q.y) === bag.y);
+    if (p) { bk.carrier = p.id; bk.bag = null; }
+  }
+}
+
 function potatoTick(s) {
   const po = s.potato, alive = s.players.filter((p) => p.alive);
   if (alive.length < 2) return;
@@ -737,6 +794,14 @@ function endCheck(s) {
         w = [id, id >= 0 && s.cfg.teams ? teamOf(s, id) : -1];
       }
     }
+    if (mode === "bank") {
+      const tm = s.cfg.teams, sc = s.bank.score, tot = tm ? [0, 1].map((t) => sc.reduce((a, v, i) => a + (tm[i] === t ? v : 0), 0)) : sc;
+      const top = Math.max(...tot);
+      if (top >= BANK_GOAL || s.tick >= BANK_TIME) {
+        const k = tot.indexOf(top) === tot.lastIndexOf(top) ? tot.indexOf(top) : -1;
+        w = tm ? [k >= 0 ? tm.indexOf(k) : -1, k] : [k, -1];
+      }
+    }
     if (!w && new Set(alive.map((p) => teamOf(s, p.id))).size <= 1) {
       w = [alive.length ? alive[0].id : -1, alive.length && s.cfg.teams ? teamOf(s, alive[0].id) : -1];
     }
@@ -751,6 +816,7 @@ export function step(s, inputs) {
   if (s.cfg.chaos) chaos(s);
   if (s.hill) hillTick(s);
   else if (s.potato) potatoTick(s);
+  else if (s.bank) bankTick(s);
   else if (s.survival) waveTick(s);
 
   for (const p of s.players) {

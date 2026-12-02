@@ -6,7 +6,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { W, H, T, SUDDEN, FLAME, FUSE, END_DELAY, ICE, CONV, SPIKE, TELE, SPIKE_ON, SPIKE_WARN, POTATO_TICKS, spikeIn, B_CLUSTER, B_MINE, B_ICE, B_MINI, FLY_TICKS, MINE_DELAY } from "./sim.js";
+import { W, H, T, SUDDEN, FLAME, FUSE, END_DELAY, ICE, CONV, SPIKE, TELE, SPIKE_ON, SPIKE_WARN, POTATO_TICKS, BANK_HITS, spikeIn, B_CLUSTER, B_MINE, B_ICE, B_MINI, FLY_TICKS, MINE_DELAY } from "./sim.js";
 import { ICONS } from "./render.js";
 import { esc } from "./lobby.js";
 import { createObserver } from "./fx.js";
@@ -675,6 +675,79 @@ export function createRenderer3D(canvas, hudParent, { onPanel } = {}) {
     barFill.position.x = -0.42 * (1 - f);
     barFill.material.color.copy(f > 0.5 ? BAR_OK : f > 0.25 ? BAR_MID : BAR_LOW);
     if (!still && Math.random() < dt * (6 + 50 * (1 - f))) emit(x + 0.2, potatoMesh.position.y + 0.2, z, 1, GOLD, 1.6, 0.5);
+  }
+
+  const bankGrp = new THREE.Group();
+  bankGrp.visible = false;
+  scene.add(bankGrp);
+  const [V_BASE, V_HI, , V_GOLD] = FLOORC.vault;
+  const vault = new THREE.Mesh(new RoundedBoxGeometry(1.06, 1.2, 1.06, 2, 0.06), new THREE.MeshStandardMaterial({ color: V_BASE, metalness: 0.8, roughness: 0.3 }));
+  vault.position.y = 0.6;
+  vault.castShadow = true;
+  const dial = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.05, 8, 20), new THREE.MeshStandardMaterial({ color: V_GOLD, metalness: 0.9, roughness: 0.25 }));
+  dial.position.set(0, 0.62, 0.54);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.9, 0.04), new THREE.MeshStandardMaterial({ color: V_HI, metalness: 0.7, roughness: 0.35 }));
+  door.position.set(0, 0.58, 0.53);
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), new THREE.MeshBasicMaterial());
+  lamp.position.set(0, 1.26, 0.3);
+  const pipMat = [new THREE.MeshBasicMaterial({ color: 0x2a2a34 }), new THREE.MeshBasicMaterial({ color: FLOORC.bank })];
+  const pips = [-0.22, 0, 0.22].map((x) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), pipMat[1]); m.position.set(x, 1.22, -0.25); return m; });
+  const vaultGrp = new THREE.Group();
+  vaultGrp.add(vault, door, dial, lamp, ...pips);
+  const sackMat = new THREE.MeshStandardMaterial({ color: 0xc9a15a, roughness: 0.85 });
+  const bag = new THREE.Group();
+  const sackBody = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 10).scale(1, 0.9, 1), sackMat);
+  const sackNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.11, 0.14, 10), sackMat);
+  sackNeck.position.y = 0.22;
+  const sackBand = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.025, 6, 14).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: FLOORC.bank }));
+  sackBand.position.y = 0.18;
+  sackBody.castShadow = true;
+  bag.add(sackBody, sackNeck, sackBand);
+  const carryRing = new THREE.Mesh(PG.ring, new THREE.MeshBasicMaterial({ color: FLOORC.bank }));
+  carryRing.rotation.x = Math.PI / 2;
+  carryRing.position.y = 0.05;
+  const homeRing = new THREE.TorusGeometry(0.4, 0.04, 6, 4).rotateX(Math.PI / 2).rotateY(Math.PI / 4), homeFill = new THREE.PlaneGeometry(0.8, 0.8).rotateX(-Math.PI / 2);
+  const homes = Array.from({ length: 4 }, () => {
+    const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: 0xffffff }), fill = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, depthWrite: false });
+    g.add(new THREE.Mesh(homeRing, mat), new THREE.Mesh(homeFill, fill));
+    g.children[0].position.y = 0.04; g.children[1].position.y = 0.025;
+    g.userData = { mat, fill };
+    bankGrp.add(g);
+    return g;
+  });
+  bankGrp.add(vaultGrp, bag, carryRing);
+  const L_OK = new THREE.Color(FLOORC.bank), L_SHUT = new THREE.Color(0xe8453c), L_WARN = new THREE.Color(V_GOLD);
+
+  function updateBank(s) {
+    const bk = s.bank;
+    bankGrp.visible = !!bk;
+    if (!bk) return;
+    vaultGrp.position.set(bk.x + 0.5, 0, bk.y + 0.5);
+    const stocked = bk.t === 0 && !bk.bag && bk.carrier < 0;
+    pips.forEach((m, k) => { m.material = pipMat[stocked && k < bk.hp ? 1 : 0]; });
+    lamp.material.color.copy(stocked ? L_OK : bk.t > 0 && bk.t <= 90 && (still || bk.t % 16 < 9) ? L_WARN : L_SHUT);
+    dial.rotation.z = still || !stocked ? 0 : ((BANK_HITS - bk.hp) * Math.PI) / 3;
+    const tm = teamsOf(s);
+    homes.forEach((g, i) => {
+      const h = bk.home[i];
+      g.visible = !!h;
+      if (!h) return;
+      g.position.set(h[0] + 0.5, 0, h[1] + 0.5);
+      const col = tm ? teamInfo(tm[i]).col : palette().suit[i];
+      g.userData.mat.color.set(col); g.userData.fill.color.set(col);
+    });
+    const c = bk.carrier >= 0 ? s.players[bk.carrier] : null;
+    carryRing.visible = !!c?.alive;
+    bag.visible = !!(bk.bag || c?.alive);
+    if (c?.alive) {
+      carryRing.position.set(c.x / T, 0.05, c.y / T);
+      bag.position.set(c.x / T, 1.75 + (still ? 0 : Math.sin(clk * 5) * 0.04), c.y / T);
+      bag.scale.setScalar(1.6);
+    } else if (bk.bag) {
+      const landing = s.flames.some((f) => f.x === bk.bag.x && f.y === bk.bag.y);
+      bag.scale.setScalar(1.3);
+      bag.position.set(bk.bag.x + 0.5, landing ? 0.9 : 0.3 + (still ? 0 : Math.abs(Math.sin(clk * 3)) * 0.08), bk.bag.y + 0.5);
+    }
   }
 
   const ghostTex = canvasTexture(64, 64, (c) => {
@@ -1411,6 +1484,7 @@ export function createRenderer3D(canvas, hudParent, { onPanel } = {}) {
     updateHill(s);
     updateEvent(s);
     updatePotato(s, dt);
+    updateBank(s);
     const e = s.event, fcls = e?.type === "frenzy" ? (e.on > 0 ? "on" : still || e.t % 16 < 11 ? "warn" : "") : "";
     if (fcls !== frenzyCls) { frenzyCls = fcls; elFrenzy.className = `h3-frenzy ${fcls}`; }
 
