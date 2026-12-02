@@ -142,4 +142,13 @@ class RoomRegistryTest < Minitest::Test
     assert_equal "a b", RoomRegistry.clean_name("a\n\tb")
     assert_equal "", RoomRegistry.clean_name("\xff\xfe".dup.force_encoding("UTF-8"))
   end
+
+  def test_summary_counts_live_rooms
+    lobby
+    join("g1")
+    @reg.start(@room)
+    s = @reg.summary
+    assert_equal [ 1, 1, 1, 2, 0 ], s.values_at(:rooms, :playing, :public, :players, :spectators)
+    assert_equal({ "hill" => 1 }, s[:modes])
+  end
 end

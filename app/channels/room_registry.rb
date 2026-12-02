@@ -116,6 +116,16 @@ class RoomRegistry
     end
   end
 
+  def summary
+    @lock.synchronize do
+      sweep
+      r = @rooms.values
+      { rooms: r.size, playing: r.count { _1[:started] }, public: r.count { _1[:pub] },
+        players: r.sum { _1[:live].size }, spectators: r.sum { _1[:specs].size },
+        modes: r.group_by { _1[:rules][:mode] || "classic" }.transform_values(&:size) }
+    end
+  end
+
   # Public rooms only, best first: joinable rooms (fewest free slots first), then watchable ones.
   def list
     @lock.synchronize do

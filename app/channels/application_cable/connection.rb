@@ -1,3 +1,5 @@
+require_relative "../stats"
+
 module ApplicationCable
   class Connection < ActionCable::Connection::Base
     MAX_PER_IP = 8
@@ -15,6 +17,7 @@ module ApplicationCable
     # One line per refusal, in the format attack-map parses (journald tag "kaboom").
     def self.refuse(kind, rule, ip)
       Rails.logger.warn("kaboom refus=#{kind} regle=#{rule} ip=#{ip} chemin=/cable")
+      Stats::LIVE.bump("refused #{rule}")
     end
 
     def self.blocked?(ip, now = Process.clock_gettime(Process::CLOCK_MONOTONIC))
@@ -50,7 +53,9 @@ module ApplicationCable
           reject_unauthorized_connection
         end
         COUNTS[ip] += 1
+        Stats::LIVE.peak("peak connections", COUNTS.values.sum)
       end
+      Stats::LIVE.bump("connections")
       @counted = true
     end
 
@@ -68,6 +73,8 @@ module ApplicationCable
       w = @hits[key] = [ now, 0 ] if w.nil? || now - w[0] >= span
       w[1] += 1
     end
+
+    def self.open_count = LOCK.synchronize { COUNTS.values.sum }
 
     def disconnect
       return unless @counted

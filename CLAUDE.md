@@ -125,5 +125,6 @@ Vanilla JS + Canvas in `public/game/` (no build step). A Rails 8 API app only re
 - Guest reconnect (30 s, overlay `#reconn`): same `cid`. ActionCable resubscribes by itself; if the resubscription is rejected (old subscription still registered server-side, duplicate `cid`), `net.js` `retry()` recreates it every second. While away the host drops the inbox (a bot plays) but keeps the slot reserved (`release`/`admit`) for the duration of the match; a `join` from the same `cid` gets it back (new inbox). Outside a match, leaving frees the slot.
 
 ## Deployment
+- `/admin` (`AdminController`, `.json` too): live `RoomRegistry#summary` plus `Stats::LIVE` counters (rooms, matches by mode, joins, refusals by rule, peak connections) and 48 hourly buckets, all in memory, reset on deploy. HTTP basic auth against `ADMIN_PASSWORD` (any user name); without it the page is a 404. `deploy.sh` adds a random `ADMIN_PASSWORD` to `/opt/kaboom.env` once. Bump new counters through `Stats::LIVE`, never from the client.
 - A `Dockerfile` is provided (read-only rootfs, single Puma process, no volume); `deploy.sh` is the author's script for one server behind a shared reverse proxy (it builds the image on the host).
 - Production expects `SECRET_KEY_BASE`; allowed hosts and WebSocket origins are set in `config/environments/production.rb`.

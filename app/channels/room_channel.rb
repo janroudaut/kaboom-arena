@@ -34,6 +34,7 @@ class RoomChannel < ApplicationCable::Channel
     ApplicationCable::Connection.miss(connection.ip) if role == :host
 
     @role = role == :player ? :guest : role
+    Stats::LIVE.bump({ host: "rooms", guest: "players joined", spec: "spectators" }.fetch(@role))
     @room, @cid = room, cid
     @stream = "room:#{code}:#{room[:id]}"
     @window = clock
@@ -58,7 +59,11 @@ class RoomChannel < ApplicationCable::Channel
     return emote(data["e"]) if type == "emote"
 
     REGISTRY.update(@room, data) if type == "lobby"
-    REGISTRY.start(@room) if type == "start"
+    if type == "start"
+      REGISTRY.start(@room)
+      Stats::LIVE.bump("online matches")
+      Stats::LIVE.bump("mode #{@room[:rules][:mode] || "classic"}")
+    end
     broadcast(data.except("action").merge("from" => @cid))
   end
 
