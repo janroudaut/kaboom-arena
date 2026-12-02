@@ -116,8 +116,7 @@ html { scroll-padding-top: 64px; }
 .nfo { background: #07070c repeating-linear-gradient(#0000 0 2px, #ffffff06 2px 3px); color: #ffc94a; border: 1px solid #ffc94a44; border-radius: 8px; padding: 22px clamp(14px, 3vw, 32px); text-shadow: 0 0 6px #ffb00055; }
 .nfo pre { margin: 0; font: 400 14px/1.55 ui-monospace, "Cascadia Mono", Consolas, "Courier New", monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .nfo b { font-weight: 700; color: #ffe08a; }
-.nfo .pr { color: #ffe08a; }
-.nfo .cur { background: #ffc94a; color: #07070c; }
+.nfo .nfo-logo { font-size: clamp(5.5px, 1.75vw, 13px); line-height: 1.1; white-space: pre; overflow-wrap: normal; color: #ffe08a; margin-bottom: 22px; }
 .nfo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 22px 36px; margin: 22px 0; padding-block: 22px; border-block: 1px dashed #ffc94a33; }
 .nfo-grid pre:first-child { grid-column: 1 / -1; }
 @media (max-width: 420px) { .nfo pre { font-size: 12.5px; } }
@@ -354,30 +353,35 @@ html { scroll-padding-top: 64px; }
   <h2>Under the hood</h2>
   <p class="sub">For the old geeks who scrolled all the way down here.</p>
   <div class="nfo" role="region" aria-label="Technical notes">
-    <pre class="nfo-head"><span class="pr">C:\KABOOM&gt;</span> type TECH.NFO
-
-KABOOM ARENA ...... WTFPL, do what you want
-build system ...... none. save, F5
-npm install ....... never heard of it
-dependencies ...... Three.js r170 (vendored, 3D only), a QR lib, ActionCable</pre>
-    <div class="nfo-grid"><pre class="nfo-b"><b>[ NETCODE ]</b>
+    <pre class="nfo-logo" aria-label="Kaboom">██╗  ██╗ █████╗ ██████╗  ██████╗  ██████╗ ███╗   ███╗
+██║ ██╔╝██╔══██╗██╔══██╗██╔═══██╗██╔═══██╗████╗ ████║
+█████╔╝ ███████║██████╔╝██║   ██║██║   ██║██╔████╔██║
+██╔═██╗ ██╔══██║██╔══██╗██║   ██║██║   ██║██║╚██╔╝██║
+██║  ██╗██║  ██║██████╔╝╚██████╔╝╚██████╔╝██║ ╚═╝ ██║
+╚═╝  ╚═╝╚═╝  ╚═╝╚═════╝  ╚═════╝  ╚═════╝ ╚═╝     ╚═╝
+                     ░▒▓ A R E N A ▓▒░</pre>
+    <pre class="nfo-head">game ............ Kaboom Arena
+license ......... WTFPL, do what you want
+build system .... none. save, F5
+npm install ..... never heard of it
+dependencies .... Three.js r170 (vendored, 3D only), a QR lib, ActionCable
+released by ..... one human and a lot of bots</pre>
+    <div class="nfo-grid"><pre class="nfo-b"><b>░▒▓ NETCODE ▓▒░</b>
 HOST ──snap 30 Hz──&gt; RELAY ──&gt; GUESTS
  ^                  (dumb pipe)   │
  └────────── inputs &lt;────────────┘
 
-The host browser runs the sim at a fixed 60 Hz. Guests send inputs, predict their own player with the same movePlayer() and replay unacked inputs on every snapshot. Everyone else is drawn ~100 ms in the past. Off by &lt; 24 px: smoothed. More: teleport. Like it's 1996.</pre><pre class="nfo-b"><b>[ DETERMINISM ]</b>
-sim.js is pure. 20 golden hashes were frozen before the first extra feature and have never been regenerated. A replay is a seed plus inputs: varint runs ((len-1)*36 + code), deflate, base64url. Fits in a URL. No server, no database.</pre><pre class="nfo-b"><b>[ AUDIO ]</b>
-0 bytes of audio files. 47 WebAudio recipes, a compressor, a tanh soft clip. Music is seeded 8-bar loops.</pre><pre class="nfo-b"><b>[ FIRST PERSON ]</b>
-Software raycaster, DDA per column, 200 lines tall (150 on phones). Ray state lives in typed arrays because V8 boxes doubles stored in object fields. Yes, we profiled it.</pre><pre class="nfo-b"><b>[ BOTS ]</b>
-Danger is a time-to-impact map, chain reactions included. A bot only drops a bomb if a strict escape path exists. Mostly.</pre><pre class="nfo-b"><b>[ RELAY ]</b>
+The host browser runs the sim at a fixed 60 Hz. Guests send inputs, predict their own player with the same movePlayer() and replay unacked inputs on every snapshot. Everyone else is drawn ~100 ms in the past. Off by &lt; 24 px: smoothed. More: teleport. Like it's 1996.</pre><pre class="nfo-b"><b>░▒▓ DETERMINISM ▓▒░</b>
+sim.js is pure. 20 golden hashes were frozen before the first extra feature and have never been regenerated. A replay is a seed plus inputs: varint runs ((len-1)*36 + code), deflate, base64url. Fits in a URL. No server, no database.</pre><pre class="nfo-b"><b>░▒▓ AUDIO ▓▒░</b>
+0 bytes of audio files. 47 WebAudio recipes, a compressor, a tanh soft clip. Music is seeded 8-bar loops.</pre><pre class="nfo-b"><b>░▒▓ FIRST PERSON ▓▒░</b>
+Software raycaster, DDA per column, 200 lines tall (150 on phones). Ray state lives in typed arrays because V8 boxes doubles stored in object fields. Yes, we profiled it.</pre><pre class="nfo-b"><b>░▒▓ BOTS ▓▒░</b>
+Danger is a time-to-impact map, chain reactions included. A bot only drops a bomb if a strict escape path exists. Mostly.</pre><pre class="nfo-b"><b>░▒▓ RELAY ▓▒░</b>
 First subscriber owns the room. Message types allow-listed per role, 90/40/6 msg per second, 32 KB cap, 8 sockets per IP. Every refusal is one greppable line:
-kaboom refus=throttle regle=msg/rate</pre><pre class="nfo-b"><b>[ FRUGALITY ]</b>
-No idle loops. Paused = zero work. The home screen demo is throttled. The service worker is network-first, because stale-while-revalidate once served half old, half new ES modules. Ask us how we know.</pre><pre class="nfo-b"><b>[ TESTS ]</b>
-node --test, zero dependencies, with a host + guest harness that fakes latency, jitter and packet loss.</pre><pre class="nfo-b"><b>[ LEGAL ]</b>
+kaboom refus=throttle regle=msg/rate</pre><pre class="nfo-b"><b>░▒▓ FRUGALITY ▓▒░</b>
+No idle loops. Paused = zero work. The home screen demo is throttled. The service worker is network-first, because stale-while-revalidate once served half old, half new ES modules. Ask us how we know.</pre><pre class="nfo-b"><b>░▒▓ TESTS ▓▒░</b>
+node --test, zero dependencies, with a host + guest harness that fakes latency, jitter and packet loss.</pre><pre class="nfo-b"><b>░▒▓ LEGAL ▓▒░</b>
 Fan-made tribute, not affiliated with Konami. DLSS 6 is a parody, not affiliated with NVIDIA. Bomber Shooter nods to boomer shooters, not affiliated with id Software. Every sprite is drawn in code or generated: no ripped assets.</pre></div>
-    <pre class="nfo-foot">greetz to everyone who still types `ls` in cmd.exe
-
-<span class="pr">C:\KABOOM&gt;</span> <span class="cur">_</span></pre>
+    <pre class="nfo-foot">greetz fly out to everyone who still keeps a CRT in the attic.</pre>
   </div>
 </section>
 </main>
