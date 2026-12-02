@@ -1,11 +1,12 @@
-# Run: ruby -Itest test/stats_test.rb  (plain Ruby, no Rails, no gems)
+# Run: bundle exec ruby -Itest test/stats_test.rb  (no Rails boot)
 require "minitest/autorun"
+require "tmpdir"
 require_relative "../app/channels/stats"
 
 class StatsTest < Minitest::Test
   def setup
     @t = 10 * 3600 + 5
-    @s = Stats.new(clock: -> { @t })
+    @s = Stats.new(path: ":memory:", clock: -> { @t })
   end
 
   def test_totals_peaks_and_hourly_buckets
@@ -21,11 +22,19 @@ class StatsTest < Minitest::Test
     assert_equal [ 2, 1 ], r[:hourly].last(2).map { |_, h| h["rooms"] }
   end
 
-  def test_old_hours_are_dropped
+  def test_old_hours_leave_the_chart_but_stay_in_totals
     @s.bump("rooms")
     @t += Stats::HOURS * 3600
     @s.bump("rooms")
     assert_equal 1, @s.report[:hourly].sum { |_, h| h["rooms"].to_i }
     assert_equal 2, @s.report[:totals]["rooms"]
+  end
+
+  def test_counts_survive_a_restart
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "stats.sqlite3")
+      Stats.new(path:, clock: -> { @t }).bump("rooms")
+      assert_equal 1, Stats.new(path:, clock: -> { @t }).report[:totals]["rooms"]
+    end
   end
 end

@@ -48,7 +48,7 @@ class StatsController < ApplicationController
       <div class="box"><div class="chart" role="img" aria-label="Online matches per hour">#{bars.join}</div>
       <div class="axis"><span>#{Stats::HOURS} h ago</span><span>now</span></div></div>
       <div class="cols">
-      <div><h2>Since boot</h2><div class="box"><table>#{counters.empty? ? "<tr><td>Nothing yet</td><td></td></tr>" : rows(counters)}</table></div></div>
+      <div><h2>All time</h2><div class="box"><table>#{counters.empty? ? "<tr><td>Nothing yet</td><td></td></tr>" : rows(counters)}</table></div></div>
       <div><h2>Relay refusals</h2><div class="box"><table>#{refused.empty? ? "<tr><td>None</td><td></td></tr>" : rows(refused.map { |k, v| [ k.delete_prefix("refused "), v ] })}</table></div></div>
       </div></main></body></html>
     HTML

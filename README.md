@@ -168,6 +168,9 @@ or build the image yourself. Production expects `SECRET_KEY_BASE`, and allowed h
 set in `config/environments/production.rb`. The reverse proxy must forward the real client IP
 (the relay's per-IP limits rely on it).
 
+Optional: online-play counters are shown at `/stats`. They live in memory and reset on restart unless
+`STATS_DB` points to a writable SQLite file, e.g. `-e STATS_DB=/data/stats.sqlite3 -v kaboom-data:/data`.
+
 ## License
 
 [WTFPL](LICENSE): do what the fuck you want to.

@@ -18,10 +18,10 @@ set -euo pipefail
 docker build -q -t kaboom:latest $REMOTE
 
 docker rm -f kaboom-web >/dev/null 2>&1 || true
-# No volume: nothing is persisted (rooms live in memory).
+# Rooms live in memory; only the /stats counters persist, in the kaboom-data volume (SQLite).
 # ActionCable "async" = a single Puma process, never set WEB_CONCURRENCY > 1.
 docker run -d --name kaboom-web --restart unless-stopped --network kamal \
-  --env-file /opt/kaboom.env -e HOME=/tmp \
+  --env-file /opt/kaboom.env -e HOME=/tmp -e STATS_DB=/data/stats.sqlite3 -v kaboom-data:/data \
   --read-only --tmpfs /tmp:mode=1777 --tmpfs /app/tmp:uid=1000,gid=1000 \
   --cap-drop ALL --memory 384m --cpus 0.5 --pids-limit 200 \
   --log-driver journald --log-opt tag=kaboom kaboom:latest

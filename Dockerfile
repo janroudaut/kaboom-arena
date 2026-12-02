@@ -11,7 +11,7 @@ COPY Gemfile Gemfile.lock ./
 RUN bundle install && rm -rf ~/.bundle "$BUNDLE_PATH"/ruby/*/cache
 
 COPY . .
-RUN useradd --uid 1000 --no-create-home rails && mkdir -p tmp && chown -R rails tmp
+RUN useradd --uid 1000 --no-create-home rails && mkdir -p tmp /data && chown -R rails tmp /data
 USER rails
 
 EXPOSE 3117
