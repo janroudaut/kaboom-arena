@@ -2,8 +2,10 @@ import { W, H, T, SUDDEN, ICE, CONV, SPIKE, TELE, POTATO_TICKS, HILL_GOAL, BANK_
 import { placeBubble } from "./director.js";
 import { EMOTES, emoteLook } from "./emote.js";
 import { themeOf, teamInfo, teamsOf, curseText, hudEntries, bombPos, palette, view, humansOf, foeLook, FLOORC, EVENT_INFO, spikePhase, eventText, modeText, BOMB_INFO, ICE_FLAME, mineSeen, abilityInfo, heldBombs, isCop, LIGHTS, sirenPhase, outText } from "./look.js";
+import { createFlicker } from "./retropal.js";
 
 export const CW = W * T, CH = H * T + 16;
+const flick = createFlicker();
 export const NAMES = ["White", "Black", "Red", "Blue"];
 const TOP = 16;
 
@@ -753,19 +755,20 @@ export function draw(c, g) {
   else if (s.wanted) wantedFloor(c, s);
   if (s.event) eventTiles(c, s);
 
-  for (const it of s.items) {
-    const icon = ICONS[it.type];
-    if (!icon) continue;
+  const hid = flick.step(g, g.flick);
+  for (let k = 0; k < s.items.length; k++) {
+    const it = s.items[k], icon = ICONS[it.type];
+    if (!icon || hid?.i[k]) continue;
     const bobY = Math.round(Math.sin((s.tick + it.x * 7) / 8));
     const x = it.x * T + 1, y = it.y * T + TOP + 1 + bobY;
     c.fillStyle = "#0004"; c.fillRect(x + 2, it.y * T + TOP + 14, 10, 2);
     c.drawImage(icon, x, y);
   }
 
-  for (const b of s.bombs) bomb(c, b, s, g.me);
+  for (let k = 0; k < s.bombs.length; k++) if (!hid?.b[k]) bomb(c, s.bombs[k], s, g.me);
   flames(c, s.flames);
 
-  for (const p of [...s.players].filter((q) => q.alive).sort((a, b) => a.y - b.y)) {
+  for (const p of [...s.players].filter((q) => q.alive && !hid?.p[q.id]).sort((a, b) => a.y - b.y)) {
     if (p.dash > 0) trail(c, p);
     if (p.inv > 0) c.globalAlpha = g.me < 0 || p.id === g.me || (tm && tm[p.id] === tm[g.me]) ? (!view.still && p.inv < 30 && p.inv % 6 < 3 ? 0.8 : 0.4) : 0.1;
     player(c, p, p, tm ? tm[p.id] : undefined, s.tick, p.id >= nh, cop && p.id >= nh);

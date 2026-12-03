@@ -10,6 +10,8 @@ import { W, H, T, SUDDEN, FLAME, FUSE, END_DELAY, ICE, CONV, SPIKE, TELE, SPIKE_
 import { ICONS } from "./render.js";
 import { esc } from "./lobby.js";
 import { createObserver } from "./fx.js";
+import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
+import { PALS, PAL_GLSL, palUniforms, LINES, createFlicker } from "./retropal.js";
 import { loadPanel, savePanel, sanitizePanel, PANEL_DEFAULTS, bloomStrength, fpsLine, statLine, toastText, halluVariant, createCadence, createGovernor, flareDots, FLARE_N, DISCLAIMER, CATCHPHRASE } from "./dlss6.js";
 import { placeBubble } from "./director.js";
 import { EMOTES, emoteLook } from "./emote.js";
@@ -1271,6 +1273,36 @@ export function createRenderer3D(canvas, hudParent, { onPanel } = {}) {
     }
   }
 
+  // Palette filter: copy the finished frame, then requantise it on a full-screen quad (one pass whatever the look).
+  const flick = createFlicker();
+  let palK = null, palQ = null, palTex = null;
+  const palSz = new THREE.Vector2();
+  function setPalette(k) {
+    palK = PALS[k] ? k : null;
+    if (!palK) return;
+    palQ ??= new FullScreenQuad(new THREE.ShaderMaterial({
+      uniforms: { tPal: { value: null }, cell: { value: 1 }, res: { value: new THREE.Vector2() }, palC: { value: null }, palN: { value: 0 }, palMode: { value: 0 }, palGain: { value: 1 }, palSpread: { value: new THREE.Vector3() }, palBayer: { value: null } },
+      vertexShader: "void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }",
+      fragmentShader: `uniform sampler2D tPal; uniform float cell; uniform vec2 res;${PAL_GLSL}
+        void main(){ vec2 c = floor(gl_FragCoord.xy / cell); gl_FragColor = vec4(palMap(texture2D(tPal, min((c + 0.5) * cell, res - 0.5) / res).rgb, c), 1.0); }`,
+      depthTest: false, depthWrite: false,
+    }));
+    const u = palUniforms(palK), un = palQ.material.uniforms;
+    un.palC.value = u.cols; un.palN.value = u.n; un.palMode.value = u.mode; un.palGain.value = u.gain; un.palSpread.value.fromArray(u.spread); un.palBayer.value = u.bayer;
+  }
+  function palPass() {
+    renderer.getDrawingBufferSize(palSz);
+    if (!palTex || palTex.image.width !== palSz.x || palTex.image.height !== palSz.y) {
+      palTex?.dispose();
+      palTex = new THREE.FramebufferTexture(palSz.x, palSz.y);
+    }
+    renderer.setRenderTarget(null);
+    renderer.copyFramebufferToTexture(palTex);
+    const un = palQ.material.uniforms;
+    un.tPal.value = palTex; un.res.value.copy(palSz); un.cell.value = Math.max(1, Math.min(palSz.x, palSz.y) / LINES);
+    palQ.render(renderer);
+  }
+
   function draw(g) {
     const now = performance.now();
     const rdt = Math.min((now - lastNow) / 1000, 0.1), dt = rdt * (g.ts ?? 1);
@@ -1574,8 +1606,15 @@ export function createRenderer3D(canvas, hudParent, { onPanel } = {}) {
     const sh = dlssT - shimT0;
     finish.uniforms.boost.value = gags && sh < GAG.shimmer ? Math.sin((Math.PI * sh) / GAG.shimmer) : 0;
     if (hv) updateHeavy(s, dt, fresh);
+    const fm = flick.step(g, g.flick);
+    if (fm) {
+      for (let i = 0; i < s.players.length; i++) if (fm.p[i] && players[i]) players[i].visible = false;
+      for (let i = 0; i < s.bombs.length; i++) if (fm.b[i]) bombs[i].visible = false;
+      for (let i = 0; i < s.items.length; i++) if (fm.i[i]) items[i].visible = false;
+    }
     if (dlss || look) composer.render();
     else renderer.render(scene, camera);
+    if (palK) palPass();
     updateHud(g, now);
     updateCall(g);
     updateBubbles(g);
@@ -1592,7 +1631,7 @@ export function createRenderer3D(canvas, hudParent, { onPanel } = {}) {
   });
   addEventListener("resize", resize);
   resize();
-  return { draw, resize, setDlss, hud, punch: (x, z) => { if (!still) pun = { x, z, t: 0 }; }, setStill: (on) => { still = on; shake = 0; if (on) { pun = null; freeFx(); } syncHeavy(); look?.setStill(on); }, get dlss() { return dlss; }, get opt() { return opt; }, setOpt, resetOpt, info: renderer.info, mobile: MOBILE, get level() { return PIN ? 3 : gov.level; }, get heavy() { return !!hv; },
+  return { draw, resize, setDlss, setPalette, hud, punch: (x, z) => { if (!still) pun = { x, z, t: 0 }; }, setStill: (on) => { still = on; shake = 0; if (on) { pun = null; freeFx(); } syncHeavy(); look?.setStill(on); }, get dlss() { return dlss; }, get opt() { return opt; }, setOpt, resetOpt, info: renderer.info, mobile: MOBILE, get level() { return PIN ? 3 : gov.level; }, get heavy() { return !!hv; },
     // Console-era looks (renderretro.js) drive the camera, wall fading and post passes through this.
     ext: { scene, camera, renderer, composer, bloom, finish, sun, hardMesh, softMesh, hud, elToast, elLeft, center, players, get still() { return still; }, setLook(l) { look = l; elLeft.style.display = l ? "none" : ""; lastHud = ""; if (!l) applyQuality(); resize(); } } };
 }

@@ -5,6 +5,7 @@ import { placeBubble } from "./director.js";
 import { EMOTES, emoteLook } from "./emote.js";
 import { themeOf, teamInfo, teamsOf, curseText, hudEntries, bombPos, palette, view, mineSeen, abilityInfo, heldBombs, humansOf, foeLook, FLOORC, EVENT_INFO, spikePhase, eventText, modeText, isCop, LIGHTS, sirenPhase, outText } from "./look.js";
 import { ICONS } from "./render.js";
+import { createFlicker } from "./retropal.js";
 import { cast, newRay, OX, OY, DX, DY, T as RT, SIDE, TILE, CELL, U, texU, planeOf, project } from "./raycast.js";
 import { fps } from "./fpsinput.js";
 import * as X from "./fpstex.js";
@@ -271,15 +272,16 @@ export function createRendererFps(canvas, { beep = () => {} } = {}) {
     add(cl, x, y, 0.3, 0.55, 0, 0, 1);
   }
 
-  function collect(s, tm, clock, meId) {
+  function collect(s, tm, clock, meId, hid) {
     const walk = !still;
     for (let i = 0; i < s.items.length; i++) {
+      if (hid?.i[i]) continue;
       const it = s.items[i], icon = items[it.type];
       if (icon) add(icon, it.x + 0.5, it.y + 0.5, 0.42, 0.42, 0.06 + (walk ? 0.06 + 0.05 * Math.sin(clock / 160 + it.x * 7) : 0.08), 0, 0);
     }
     for (let i = 0; i < s.bombs.length; i++) {
       const b = s.bombs[i], rem = s.players[b.owner]?.remote ? 2 : 0, ty = b.ty | 0;
-      if (ty === B_MINE && !mineSeen(s, b, meId)) continue;
+      if (hid?.b[i] || (ty === B_MINE && !mineSeen(s, b, meId))) continue;
       let px = b.x, py = b.y, lift = 0;
       if (b.fa > 0) {
         const t = 1 - b.fa / FLY_TICKS;
@@ -304,7 +306,7 @@ export function createRendererFps(canvas, { beep = () => {} } = {}) {
     }
     for (let i = 0; i < s.players.length; i++) {
       const p = s.players[i];
-      if (i === meId || !p.alive || p.dormant) continue;
+      if (i === meId || !p.alive || p.dormant || hid?.p[i]) continue;
       const x = p.x / T, y = p.y / T, id = i & 3;
       const f = FACING[p.face & 3], back = f[0] * dx + f[1] * dy > 0.3 ? 2 : 0, foe = i >= humans;
       if (p.inv > 0 && !(tm && tm[i] === tm[meId])) continue;
@@ -601,6 +603,7 @@ export function createRendererFps(canvas, { beep = () => {} } = {}) {
     me.alive = p.alive;
   }
 
+  const flick = createFlicker();
   function draw(g) {
     const now = performance.now();
     if (!need && MOBILE && now - lastDraw < 28) return;
@@ -632,7 +635,7 @@ export function createRendererFps(canvas, { beep = () => {} } = {}) {
       floorCeil(hz);
       walls(s.grid, hz);
       ns = 0;
-      collect(s, teamsOf(s), clock, me.id);
+      collect(s, teamsOf(s), clock, me.id, flick.step(g, g.flick));
       sprites(hz);
       c.putImageData(img, 0, 0);
 
@@ -655,6 +658,7 @@ export function createRendererFps(canvas, { beep = () => {} } = {}) {
       if (g.emo) emotes(g, hz);
       if (g.tally && g.rs) tally(g, s, clock);
       ms += (performance.now() - now - ms) * 0.05;
+      return true;
     } catch (err) {
       if (String(err) !== errMsg) console.error((errMsg = String(err)), err);
     }

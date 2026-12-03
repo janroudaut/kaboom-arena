@@ -98,6 +98,7 @@
   #touch { display: none; position: absolute; inset: 0; pointer-events: none; z-index: 3; }
   #touch > * { pointer-events: auto; }
   #quit, #pauseBtn { z-index: 4; }
+  #game.scan::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: repeating-linear-gradient(to bottom, transparent 0 2px, #0006 2px 3px); }
   #pauseBtn { position: absolute; top: 6px; right: 52px; min-width: 0; padding: 6px 12px; background: #0008; }
   #muteBtn { position: fixed; z-index: 30; top: 6px; right: 8px; min-width: 0; padding: 6px 12px; background: #0008; }
   body:has(#game.on) #muteBtn { right: 98px; }
@@ -189,7 +190,7 @@
   .chips .chip { flex: 1 1 0; justify-self: auto; }
   #installBtn[hidden], #iosHint[hidden], #help[hidden], #toast[hidden] { display: none; }
   #settings h3 { margin: 6px 0 -2px; text-align: center; font-size: .9rem; text-transform: uppercase; letter-spacing: .15em; color: var(--yellow); }
-  #a11yList .label, #feelList .label, #soundList .label { text-transform: none; letter-spacing: .02em; font-size: .8rem; }
+  #a11yList .label, #feelList .label, #soundList .label, #retroList .label { text-transform: none; letter-spacing: .02em; font-size: .8rem; }
   #help { position: fixed; inset: 0; z-index: 20; display: flex; justify-content: safe center; align-items: center; overflow-y: auto; padding: 8px; background: #0b0b12e6; }
   #help .menu-col { flex: none; width: min(94vw, 460px); gap: 8px; background: #14141f; }
   #help h2 { margin: 0; text-align: center; font-size: 1.4rem; text-transform: uppercase; letter-spacing: .15em; color: var(--yellow); }
@@ -443,6 +444,9 @@
     <div id="soundList" style="display:grid;gap:10px"></div>
     <div class="row chips"><button id="sndTest" class="chip">Test sound</button><button id="sndMute" class="chip">Mute (N)</button></div>
     <div class="hint" id="sndStatus" role="status">Everything is synthesised, no audio files. Auto picks the music from the theme and mode. The voice reads the announcer banners, so keep Announcer on. Press N in game to mute.</div>
+    <h3>Retro filters</h3>
+    <div id="retroList" style="display:grid;gap:10px"></div>
+    <div class="hint">They stack on top of every graphics look. Reduce motion keeps sprite flicker still.</div>
     <h3>Accessibility &amp; feedback</h3>
     <div id="a11yList" style="display:grid;gap:10px"></div>
     <h3>Offline</h3>
@@ -594,6 +598,7 @@
       <li><b>DLSS 6</b> Graphics: DLSS 6. T toggles it, G or the RTX settings button opens the fake control panel. Parody, not affiliated with NVIDIA.</li>
       <li><b>Fony PS2</b> Graphics: Fony PS2. Third-person chase camera in a 240p early-2000s look; same controls as first person (←/→ turn, ↑/↓ walk, , and . strafe). Walls between you and the camera fade out. In local games only the first player gets the chase camera.</li>
       <li><b>PS3 (Pain Station)</b> Graphics: PS3. Same chase camera with a late-2000s grade, bloom, blur and grain (lighter on phones). Parody. Not affiliated with Sony.</li>
+      <li><b>Retro filters</b> Settings, Retro filters: CGA, EGA or VGA palette, scanlines and 8-bit sprite flicker, on top of any graphics look (replays too). Flicker never hides you or a bomb about to blow.</li>
       <li><b>Note</b> Bomberstein 3D. Parody. Not affiliated with id Software.</li>
     </ul>
     <button id="helpDone">Got it</button>

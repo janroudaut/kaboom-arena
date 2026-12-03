@@ -24,6 +24,7 @@ import { createDirector, timeScale, recapView } from "./director.js";
 import { fps } from "./fpsinput.js";
 import { createSound, browserSpeech } from "./sound.js";
 import { browserEngine } from "./audio.js";
+import { palette2d } from "./palettefx.js";
 
 const $ = (id) => document.getElementById(id);
 const canvas = $("c"), ctx = canvas.getContext("2d");
@@ -63,6 +64,8 @@ function applyLook() {
   setStill(still);
   r3?.setStill(still);
   rf?.setStill(still);
+  r3?.setPalette(settings.pal);
+  $("game").classList.toggle("scan", settings.scan);
   const m = settings.mode;
   for (const b of $("modes").children) b.setAttribute("aria-checked", b.dataset.mode === m);
   $("soloLabel").textContent = m === "classic" ? "Solo vs bots" : m === "survival" ? "Solo · Survival vs waves" : `Solo · ${MODE_INFO[m].name}`;
@@ -111,6 +114,7 @@ async function applyGfx() {
       const { createRenderer3D } = await import("./render3d.js");
       r3 = createRenderer3D($("c3"), $("game"), { onPanel: () => dlssUi().then((u) => u.toggle()) });
       r3.setStill(reduced(settings, motion.matches));
+      r3.setPalette(settings.pal);
     } catch (err) {
       console.error(err);
       gfx = "classic";
@@ -974,7 +978,10 @@ function loop(now) {
   if (game && (!paused || dirty)) {
     dirty = false;
     try {
-      is3() ? r3.draw(game) : fpsOn() ? rf.draw(game) : draw(ctx, game);
+      game.flick = settings.flick && !still;
+      if (is3()) r3.draw(game);
+      else if (fpsOn()) { if (rf.draw(game)) palette2d($("cf"), settings.pal); }
+      else { draw(ctx, game); palette2d(canvas, settings.pal); }
     } catch (err) {
       if (String(err) !== lastErr) console.error((lastErr = String(err)), err);
     }
@@ -1037,7 +1044,7 @@ for (const f of FIELDS) {
   seg.dataset.key = f.key;
   seg.setAttribute("role", "radiogroup");
   seg.setAttribute("aria-labelledby", label.id);
-  seg.style.setProperty("--n", Math.min(f.opts.length, 3));
+  seg.style.setProperty("--n", f.opts.length === 4 ? 4 : Math.min(f.opts.length, 3));
   for (const [v, text] of f.opts) {
     const b = Object.assign(document.createElement("button"), { textContent: text });
     b.setAttribute("role", "radio");
@@ -1045,7 +1052,7 @@ for (const f of FIELDS) {
     b.onclick = () => { settings[f.key] = v; saveSettings(settings); if (f.key === "offline") { $("offStatus").textContent = v ? "Saving files..." : ""; if (v) sw.ask(); } markSettings(); applyLook(); };
     seg.append(b);
   }
-  $(f.sound ? "soundList" : f.a11y ? "a11yList" : f.feel ? "feelList" : f.store ? "offList" : "setList").append(label, seg);
+  $(f.retro ? "retroList" : f.sound ? "soundList" : f.a11y ? "a11yList" : f.feel ? "feelList" : f.store ? "offList" : "setList").append(label, seg);
 }
 $("settingsBtn").onclick = () => { markSettings(); show("settings"); $("setBack").focus(); };
 $("setBack").onclick = () => show("menu");

@@ -73,3 +73,10 @@ test("sound settings: defaults, validation, grouped in the Sound section", () =>
   assert.deepEqual(sanitize({ sfx: "no", music: "polka", volume: 11, voice: 1 }), DEFAULTS);
   assert.deepEqual(FIELDS.filter((f) => f.sound).map((f) => f.key), ["sfx", "music", "volume", "voice"]);
 });
+
+test("retro filters: off by default, validated, listed in their own group", () => {
+  assert.deepEqual([DEFAULTS.pal, DEFAULTS.scan, DEFAULTS.flick], ["off", false, false]);
+  assert.deepEqual(sanitize({ pal: "ega", scan: true, flick: true }), { ...DEFAULTS, pal: "ega", scan: true, flick: true });
+  assert.deepEqual(sanitize({ pal: "c64", scan: 1, flick: "on" }), DEFAULTS);
+  assert.deepEqual(FIELDS.filter((f) => f.retro).map((f) => f.key), ["pal", "scan", "flick"]);
+});
