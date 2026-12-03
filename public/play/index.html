@@ -170,11 +170,13 @@
   .seg button + button { border-left: 1px solid #fff2; }
   .seg button[aria-checked="true"] { background: var(--blue); color: #fff; box-shadow: inset 0 -3px #0004; font-weight: 800; }
   .seg button[aria-checked="true"]::before { content: "✓ "; }
-  .seg button[data-gfx="dlss"][aria-checked="true"] { background: linear-gradient(135deg, #b46cff, #3c5cff); }
-  .seg button[data-gfx="fps"][aria-checked="true"] { background: linear-gradient(135deg, #ff8a1a, #b8321c); }
   .seg.wrap { gap: 1px; background: #fff2; }
   .seg.wrap button { background: #222233; border-left: 0; }
   .seg.wrap button[aria-checked="true"] { background: var(--blue); }
+  .seg button[data-gfx="dlss"][aria-checked="true"] { background: linear-gradient(135deg, #b46cff, #3c5cff); }
+  .seg button[data-gfx="fps"][aria-checked="true"] { background: linear-gradient(135deg, #ff8a1a, #b8321c); }
+  .seg button[data-gfx="ps2"][aria-checked="true"] { background: linear-gradient(135deg, #3a4a9a, #1a1f3a); }
+  .seg button[data-gfx="ps3"][aria-checked="true"] { background: linear-gradient(135deg, #8a7a3a, #3a3a1a); }
   #settings { overflow-y: auto; justify-content: safe center; }
   #settings .menu-col { flex: none; width: min(94vw, 460px); margin-block: 12px; }
   #settings h2 { margin: 0; text-align: center; font-size: 1.4rem; text-transform: uppercase; letter-spacing: .15em; color: var(--yellow); }
@@ -411,11 +413,13 @@
       <div class="row chips"><button id="create" class="chip">Create a room</button><button id="roomsBtn" class="chip">Public rooms</button></div>
       <div class="row"><input id="joinCode" maxlength="4" placeholder="CODE" size="6" autocomplete="off" aria-label="Room code"><button id="join" class="alt">Join</button></div>
       <div class="label">Graphics</div>
-      <div id="gfx" class="seg" style="--n:4" role="radiogroup" aria-label="Graphics">
+      <div id="gfx" class="seg wrap" style="--n:3" role="radiogroup" aria-label="Graphics">
         <button role="radio" data-gfx="classic">Classic</button>
         <button role="radio" data-gfx="3d">3D</button>
         <button role="radio" data-gfx="dlss" title="RTX enabled. DLSS 6. It's on! Parody. Not affiliated with NVIDIA.">DLSS 6 ✨</button>
         <button role="radio" data-gfx="fps" title="First-person mode. Bomber Shooter is a nod to the boomer shooter genre. Original art, not affiliated with id Software.">Bomber Shooter</button>
+        <button role="radio" data-gfx="ps2" title="Fony PS2: early-2000s third-person look, 240p, wobbly polygons, fog. Parody. Not affiliated with Sony.">Fony PS2</button>
+        <button role="radio" data-gfx="ps3" title="PS3 (Pain Station): late-2000s brown-green grade, way too much bloom, blur on everything. Parody. Not affiliated with Sony.">PS3</button>
       </div>
       <div class="row chips"><button id="helpBtn" class="chip">? How to play</button><button id="settingsBtn" class="chip">⚙ Settings</button></div>
       <button id="installBtn" class="chip" hidden>⬇ Install app</button>
@@ -423,7 +427,7 @@
     </div>
     <div id="msg"></div>
     <div class="hint"><span>P1 WASD/ZQSD + Space</span> · <span>P2 Arrows + Enter</span> · <span>Gamepad</span> · <span>Touch</span></div>
-    <div class="hint"><span>Fan-made tribute to Konami's Bomberman</span> · <span>not affiliated with Konami</span> · <span>DLSS 6 mode: parody, not affiliated with NVIDIA</span> · <a href="https://github.com/janroudaut/kaboom-arena" target="_blank" rel="noopener">Source on GitHub</a> · <a href="/">Visual tour</a></div>
+    <div class="hint"><span>Fan-made tribute to Konami's Bomberman</span> · <span>not affiliated with Konami</span> · <span>DLSS 6 mode: parody, not affiliated with NVIDIA</span> · <span>Fony PS2 and PS3 modes: parody, not affiliated with Sony</span> · <a href="https://github.com/janroudaut/kaboom-arena" target="_blank" rel="noopener">Source on GitHub</a> · <a href="/">Visual tour</a></div>
   </div>
 </div>
 <div id="story" class="screen"></div>
@@ -587,6 +591,8 @@
       <li><b>Sound</b> N mutes or unmutes (settings: effects, music style, voice)</li>
       <li><b>First person</b> Graphics: Bomber Shooter. ←/→ turn, ↑/↓ walk, , and . strafe, M minimap. In local games only the first player gets this view.</li>
       <li><b>DLSS 6</b> Graphics: DLSS 6. T toggles it, G or the RTX settings button opens the fake control panel. Parody, not affiliated with NVIDIA.</li>
+      <li><b>Fony PS2</b> Graphics: Fony PS2. Third-person chase camera in a 240p early-2000s look; same controls as first person (←/→ turn, ↑/↓ walk, , and . strafe). Walls between you and the camera fade out. In local games only the first player gets the chase camera.</li>
+      <li><b>PS3 (Pain Station)</b> Graphics: PS3. Same chase camera with a late-2000s grade, bloom, blur and grain (lighter on phones). Parody. Not affiliated with Sony.</li>
       <li><b>Note</b> Bomber Shooter is a nod to the boomer shooter genre. Original art, not affiliated with id Software.</li>
     </ul>
     <button id="helpDone">Got it</button>

@@ -365,7 +365,7 @@ export function createRenderer3D(canvas, hudParent, { onPanel } = {}) {
     return l;
   });
 
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: groundTexture(themeOf().d3), roughness: 0.9 }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(W, H, W, H), new THREE.MeshStandardMaterial({ map: groundTexture(themeOf().d3), roughness: 0.9 }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(W / 2, 0, H / 2);
   ground.receiveShadow = true;
@@ -869,17 +869,19 @@ export function createRenderer3D(canvas, hudParent, { onPanel } = {}) {
   let cad = cadence();
   const gov = createGovernor();
   const flareBuf = new Float32Array(FLARE_N * 4);
-  let curS = null, colDirty = false, shownCall = null, pun = null;
+  let curS = null, colDirty = false, shownCall = null, pun = null, look = null;
   const tmpV = new THREE.Vector3(), tmpL = new THREE.Vector3(), spot = {}, aoM = new THREE.Matrix4();
 
   function resize() {
     w = innerWidth; h = innerHeight;
-    renderer.setPixelRatio(dpr * scale);
+    const pr = look ? look.ratio(w, h, dpr) : dpr * scale;
+    renderer.setPixelRatio(pr);
     renderer.setSize(w, h, false);
-    composer.setPixelRatio(dpr * scale);
+    composer.setPixelRatio(pr);
     composer.setSize(w, h);
-    bloom.setSize((w * dpr * scale) >> 1, (h * dpr * scale) >> 1);
-    finish.uniforms.resolution.value.set(w * dpr * scale, h * dpr * scale);
+    bloom.setSize((w * pr) >> 1, (h * pr) >> 1);
+    finish.uniforms.resolution.value.set(w * pr, h * pr);
+    look?.resize(w * pr, h * pr);
     camera.aspect = w / h;
     const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const dist = Math.max(8.6 / (tanV * camera.aspect), 7.2 / tanV) * 1.04;
@@ -1104,7 +1106,7 @@ export function createRenderer3D(canvas, hudParent, { onPanel } = {}) {
   }
 
   function applyQuality() {
-    bloom.strength = bloomStrength(opt.bloom);
+    if (!look) bloom.strength = bloomStrength(opt.bloom);
     finish.uniforms.chroma.value = opt.chroma ? 1 : 0;
     if (!hv) return;
     const lv = PIN ? 3 : gov.level;
@@ -1278,6 +1280,9 @@ export function createRenderer3D(canvas, hudParent, { onPanel } = {}) {
     if (dlss) dlssT += dt;
     if (acc >= 0.5) {
       fps = frames / acc;
+      if (look) { look.perf(fps, acc); frames = 0; acc = 0; }
+    }
+    if (acc >= 0.5) {
       const quality = hv && !PIN ? gov.update(fps, acc, scale >= 1) : null;
       if (quality) { applyQuality(); lastScale = now; }
       frames = 0; acc = 0;
@@ -1296,6 +1301,7 @@ export function createRenderer3D(canvas, hudParent, { onPanel } = {}) {
       if (!players[i] && !p.dormant) { players[i] = makePlayer(i, itemMats[7], auraMat, tagMats[i], i >= nHum, cops && i >= nHum); scene.add(players[i]); setDlss(dlss); }
     });
     observe(s, onEvent);
+    const fd = look ? look.frame(g, rdt, dt) : null;
 
     const gags = dlss && !still && opt.fgen;
     let halluW = 0;
@@ -1338,18 +1344,19 @@ export function createRenderer3D(canvas, hudParent, { onPanel } = {}) {
     }
 
     hardMesh.count = softMesh.count = 0;
-    let nh = 0, ns = 0;
+    let nh = 0, nf = 0, ns = 0, nsf = 0;
     const ao = hv?.rt ? hv.ao : null;
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         const t = s.grid[y * W + x];
-        if (!t) continue;
+        if (!t || fd?.[y * W + x] === 2) continue;
         const hgt = t === 1 ? 1.1 : 0.94, hal = y * W + x === halluCell;
         const sy = hal ? 1 + 0.5 * halluW : 1;
         dummy.position.set(x + 0.5, (hgt * sy) / 2, y + 0.5);
         if (hal) { dummy.scale.set(1 + 0.25 * halluW, sy, 1 + 0.25 * halluW); dummy.rotation.y = Math.sin(clk * 30) * 0.5 * halluW; }
         dummy.updateMatrix();
         if (hal) { dummy.scale.setScalar(1); dummy.rotation.y = 0; }
+        if (fd?.[y * W + x]) { if (t === 1) look.hf.setMatrixAt(nf++, dummy.matrix); else look.sf.setMatrixAt(nsf++, dummy.matrix); continue; }
         if (t === 1) hardMesh.setMatrixAt(nh++, dummy.matrix);
         else softMesh.setMatrixAt(ns++, dummy.matrix);
         if (ao) ao.setMatrixAt(nh + ns - 1, aoM.makeTranslation(x + 0.5, 0.02, y + 0.5));
@@ -1357,6 +1364,7 @@ export function createRenderer3D(canvas, hudParent, { onPanel } = {}) {
     }
     hardMesh.count = nh; softMesh.count = ns;
     hardMesh.instanceMatrix.needsUpdate = softMesh.instanceMatrix.needsUpdate = true;
+    if (fd) { look.hf.count = nf; look.sf.count = nsf; look.hf.instanceMatrix.needsUpdate = look.sf.instanceMatrix.needsUpdate = true; }
     if (hv) {
       hv.mh.count = nh; hv.ms.count = ns;
       if (ao) { ao.count = nh + ns; ao.instanceMatrix.needsUpdate = true; }
@@ -1550,6 +1558,8 @@ export function createRenderer3D(canvas, hudParent, { onPanel } = {}) {
 
     const base = camera.userData.base;
     shake *= 0.9;
+    if (look) pun = null;
+    else {
     camera.position.set(base.x + (Math.random() - 0.5) * shake * 0.25, base.y + (Math.random() - 0.5) * shake * 0.25, base.z);
     let kp = 0;
     if (pun) { pun.t += rdt; if (pun.t >= PUNCH_S) pun = null; else kp = Math.sin((Math.PI * pun.t) / PUNCH_S); }
@@ -1558,27 +1568,31 @@ export function createRenderer3D(canvas, hudParent, { onPanel } = {}) {
       camera.position.lerp(tmpV, 0.12 * kp);
       camera.lookAt(tmpL.copy(center).lerp(tmpV, 0.3 * kp));
     } else camera.lookAt(center);
+    }
 
     finish.uniforms.time.value = now / 1000;
     const sh = dlssT - shimT0;
     finish.uniforms.boost.value = gags && sh < GAG.shimmer ? Math.sin((Math.PI * sh) / GAG.shimmer) : 0;
     if (hv) updateHeavy(s, dt, fresh);
-    if (dlss) composer.render();
+    if (dlss || look) composer.render();
     else renderer.render(scene, camera);
     updateHud(g, now);
     updateCall(g);
     updateBubbles(g);
     updateEmotes(g);
+    look?.hud(g, clk);
   }
 
   elBadge.addEventListener("click", () => setDlss(!dlss));
   elGear.addEventListener("click", () => onPanel?.());
   addEventListener("keydown", (e) => {
-    if (e.target.tagName === "INPUT" || e.metaKey || e.ctrlKey || e.altKey || !hud.offsetParent) return;
+    if (e.target.tagName === "INPUT" || e.metaKey || e.ctrlKey || e.altKey || !hud.offsetParent || look) return;
     if (e.code === "KeyT") setDlss(!dlss);
     else if (e.code === "KeyG" && dlss && !e.repeat) onPanel?.();
   });
   addEventListener("resize", resize);
   resize();
-  return { draw, resize, setDlss, hud, punch: (x, z) => { if (!still) pun = { x, z, t: 0 }; }, setStill: (on) => { still = on; shake = 0; if (on) { pun = null; freeFx(); } syncHeavy(); }, get dlss() { return dlss; }, get opt() { return opt; }, setOpt, resetOpt, info: renderer.info, mobile: MOBILE, get level() { return PIN ? 3 : gov.level; }, get heavy() { return !!hv; } };
+  return { draw, resize, setDlss, hud, punch: (x, z) => { if (!still) pun = { x, z, t: 0 }; }, setStill: (on) => { still = on; shake = 0; if (on) { pun = null; freeFx(); } syncHeavy(); look?.setStill(on); }, get dlss() { return dlss; }, get opt() { return opt; }, setOpt, resetOpt, info: renderer.info, mobile: MOBILE, get level() { return PIN ? 3 : gov.level; }, get heavy() { return !!hv; },
+    // Console-era looks (renderretro.js) drive the camera, wall fading and post passes through this.
+    ext: { scene, camera, renderer, composer, bloom, finish, sun, hardMesh, softMesh, hud, elToast, elLeft, center, players, get still() { return still; }, setLook(l) { look = l; elLeft.style.display = l ? "none" : ""; lastHud = ""; if (!l) applyQuality(); resize(); } } };
 }

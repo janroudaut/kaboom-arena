@@ -98,6 +98,14 @@ p { max-width: 68ch; }
 .split { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 24px; align-items: center; }
 .split.top { align-items: start; margin-block: 32px; }
 .narrow { max-width: 620px; }
+.look { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 24px; align-items: center; margin-block: 28px; }
+.look:nth-of-type(even) .look-media { order: 2; }
+.look-media { display: grid; gap: 12px; justify-items: start; }
+.look-media .mini { width: min(100%, 300px); }
+.look-name { font: 700 17px/1.3 var(--body); letter-spacing: 0; text-transform: none; color: var(--fg); margin: 0 0 8px; }
+.look-text p { margin: 0 0 10px; }
+.look-gags { margin: 0 0 10px; padding-left: 18px; color: var(--mute); font-size: 15px; display: grid; gap: 4px; }
+.look .disc { font-size: 12px; color: var(--mute); }
 .legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .legend li { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 14px; color: var(--mute); }
 .legend b { color: var(--fg); margin-right: 6px; }
@@ -179,7 +187,8 @@ html { scroll-padding-top: 64px; }
 @media (max-width: 600px) { .lb-nav { width: 36px; height: 56px; font-size: 28px; } }
 
 @media (max-width: 860px) {
-  .hero-in, .split { grid-template-columns: minmax(0, 1fr); }
+  .hero-in, .split, .look { grid-template-columns: minmax(0, 1fr); }
+  .look:nth-of-type(even) .look-media { order: 0; }
   .facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .grid3 { grid-template-columns: minmax(0, 1fr); }
   .grid3 > figure:last-child:nth-child(odd) { width: auto; grid-column: auto; }
@@ -296,14 +305,35 @@ html { scroll-padding-top: 64px; }
 
   <div class="step" id="start"><h3>Open the page</h3>
     <p>First visit shows a short "How to play". After that the home screen runs a live bot match behind the menu, kept cheap on purpose (low frame rate, paused when the window loses focus). Story mode, solo, local, the daily challenge, replays, Quick play and the graphics toggle are all one tap away. Browser Back closes the top layer instead of leaving the site.</p>
-    <div class="grid3"><figure class="shot "><img src="/shots/home.webp" alt="Home screen: story, solo, local, daily, replays, online and the four graphics looks." width="2000" height="1760" loading="lazy" data-zoom><figcaption>Home screen: story, solo, local, daily, replays, online and the four graphics looks.</figcaption></figure><figure class="shot "><img src="/shots/settings.webp" alt="Settings: match rules, game feel, sound, accessibility and the Offline switch." width="1280" height="1920" loading="lazy" data-zoom><figcaption>Settings: match rules, game feel, sound, accessibility and the Offline switch.</figcaption></figure><figure class="shot "><img src="/shots/rooms.webp" alt="Public rooms list, fed by Quick play." width="2000" height="456" loading="lazy" data-zoom><figcaption>Public rooms list, fed by Quick play.</figcaption></figure></div>
+    <div class="grid3"><figure class="shot "><img src="/shots/home.webp" alt="Home screen: story, solo, local, daily, replays, online and the six graphics looks." width="2000" height="1842" loading="lazy" data-zoom><figcaption>Home screen: story, solo, local, daily, replays, online and the six graphics looks.</figcaption></figure><figure class="shot "><img src="/shots/settings.webp" alt="Settings: match rules, game feel, sound, accessibility and the Offline switch." width="1280" height="1920" loading="lazy" data-zoom><figcaption>Settings: match rules, game feel, sound, accessibility and the Offline switch.</figcaption></figure><figure class="shot "><img src="/shots/rooms.webp" alt="Public rooms list, fed by Quick play." width="2000" height="456" loading="lazy" data-zoom><figcaption>Public rooms list, fed by Quick play.</figcaption></figure></div>
   </div>
 
   <div class="step" id="looks"><h3>Pick a look</h3>
-    <p>The same simulation drives four renderers. <b>Classic</b> is pixel art on a 2D canvas. <b>3D</b> uses Three.js with shadows and bloom. <b>DLSS 6</b> is a parody: over-sharpened, over-saturated, glossy "Neural Faces", mirrored reflections on desktop, a fake frame-generation counter and a real dynamic resolution. <b>Bomber Shooter</b> is a first-person raycaster over the same match. Parody. Not affiliated with NVIDIA. Bomber Shooter is a nod to the boomer shooter genre, not affiliated with id Software.</p>
-    <div class="grid3"><figure class="shot "><img src="/shots/look-classic.webp" alt="Classic, with floor tiles." width="1440" height="1344" loading="lazy" data-zoom><figcaption>Classic, with floor tiles.</figcaption></figure><figure class="shot "><img src="/shots/look-3d.webp" alt="3D." width="2000" height="1344" loading="lazy" data-zoom><figcaption>3D.</figcaption></figure><figure class="shot "><img src="/shots/look-dlss.webp" alt="DLSS 6. RTX enabled. DLSS 6. It&#x27;s on!" width="2000" height="1344" loading="lazy" data-zoom><figcaption>DLSS 6. RTX enabled. DLSS 6. It's on!</figcaption></figure></div>
-    <div class="split"><div><figure class="shot "><img src="/shots/look-fps.webp" alt="Bomber Shooter: textured walls, sprites, status bar and a minimap, in any match mode." width="2000" height="1344" loading="lazy" data-zoom><figcaption>Bomber Shooter: textured walls, sprites, status bar and a minimap, in any match mode.</figcaption></figure></div><div><p>First person: left and right turn 90 degrees, up and down walk, <code>,</code> and <code>.</code> strafe, <code>M</code> toggles the minimap. The sim input is still axis-aligned, so it works in solo, local, story and online.</p></div></div>
-    <div class="split"><div><p>DLSS 6 comes with a fake control panel (<code>G</code> or the RTX settings button) that gives you Frame Generation x4 (x1 actually), Path Tracing (one path), Latency Reduction (-0 ms) and a very serious Bloom slider. Gags are spaced out and nothing changes gameplay.</p></div><div><figure class="shot "><img src="/shots/dlss-panel.webp" alt="The DLSS 6 control panel." width="880" height="1008" loading="lazy" data-zoom><figcaption>The DLSS 6 control panel.</figcaption></figure></div></div>
+    <p>The same simulation drives every renderer, so any look works in solo, local, story, online and replays. Pick one under Graphics on the home screen; nothing changes the rules.</p>
+    <article class="look">
+      <div class="look-media"><figure class="shot "><img src="/shots/look-classic.webp" alt="Classic, with floor tiles." width="1440" height="1344" loading="lazy" data-zoom><figcaption>Classic, with floor tiles.</figcaption></figure></div>
+      <div class="look-text"><h4 class="look-name">Classic</h4><p>Pixel art on a plain 2D canvas, the way the genre looked when it fit on a cartridge. It is the lightest look, runs everywhere and shows the whole arena at once, so it stays the best way to read a tight round.</p><ul class="look-gags"><li>Top-down, whole arena on screen</li><li>Hand-drawn in code, no image files</li><li>Colour-blind palette and 1-4 tags</li><li>Cheapest on phones and old laptops</li></ul></div>
+    </article>
+    <article class="look">
+      <div class="look-media"><figure class="shot "><img src="/shots/look-3d.webp" alt="3D." width="2000" height="1344" loading="lazy" data-zoom><figcaption>3D.</figcaption></figure></div>
+      <div class="look-text"><h4 class="look-name">3D</h4><p>The same match in Three.js: rounded blocks, soft shadows, a little bloom, crumbling bricks and ghosts floating off after a knock-out. The camera stays high above the arena, so controls do not change. Phones get a lighter path with fewer lights and a lower resolution.</p><ul class="look-gags"><li>Shadows, bloom and flame lights</li><li>Bomb squash, wall crumble, death spin</li><li>Camera punch on the deciding kill</li><li>Dynamic resolution if the frame rate drops</li></ul></div>
+    </article>
+    <article class="look">
+      <div class="look-media"><figure class="shot "><img src="/shots/look-dlss.webp" alt="DLSS 6. RTX enabled. DLSS 6. It&#x27;s on!" width="2000" height="1344" loading="lazy" data-zoom><figcaption>DLSS 6. RTX enabled. DLSS 6. It&#x27;s on!</figcaption></figure><figure class="shot mini"><img src="/shots/dlss-panel.webp" alt="The DLSS 6 control panel." width="880" height="1008" loading="lazy" data-zoom><figcaption>The DLSS 6 control panel.</figcaption></figure></div>
+      <div class="look-text"><h4 class="look-name">DLSS 6</h4><p>A parody of GPU marketing: over-sharpened, over-saturated, glossy &quot;Neural Faces&quot;, mirrored reflections on desktop and a frame-generation counter that never lies (it does). <code>T</code> toggles it and <code>G</code> opens a fake control panel with Frame Generation x4 (x1 actually), Path Tracing (one path) and a very serious Bloom slider. Desktop extras step down on their own when the frame rate drops.</p><ul class="look-gags"><li>Toasts about hallucinated frames</li><li>A brick that sprouts fingers for half a second</li><li>Fake shader-compilation splash</li><li>Reflections, light shafts and lens flares on desktop only</li></ul><p class="disc">Parody. Not affiliated with NVIDIA.</p></div>
+    </article>
+    <article class="look">
+      <div class="look-media"><figure class="shot "><img src="/shots/look-fps.webp" alt="Bomber Shooter: textured walls, sprites, status bar and a minimap, in any match mode." width="2000" height="1344" loading="lazy" data-zoom><figcaption>Bomber Shooter: textured walls, sprites, status bar and a minimap, in any match mode.</figcaption></figure></div>
+      <div class="look-text"><h4 class="look-name">Bomber Shooter</h4><p>A first-person raycaster over the same match, a nod to the boomer shooter genre. Left and right turn 90 degrees, up and down walk, <code>,</code> and <code>.</code> strafe, <code>M</code> toggles the minimap. The sim input stays axis-aligned, so it works in solo, local (first player only), story and online.</p><ul class="look-gags"><li>Procedural textures and sprites</li><li>Status bar, mode and event lines in the HUD</li><li>Minimap you can hide</li><li>Low internal resolution, about 30 fps on phones</li></ul><p class="disc">Original art, not affiliated with id Software.</p></div>
+    </article>
+    <article class="look">
+      <div class="look-media"><figure class="shot "><img src="/shots/look-ps2.webp" alt="Fony PS2: chase camera behind the player, 240 lines, a bomb in the foreground." width="2000" height="1344" loading="lazy" data-zoom><figcaption>Fony PS2: chase camera behind the player, 240 lines, a bomb in the foreground.</figcaption></figure><figure class="shot mini"><img src="/shots/splash-ps2.webp" alt="The Fony PS2 boot splash." width="2000" height="1344" loading="lazy" data-zoom><figcaption>The Fony PS2 boot splash.</figcaption></figure></div>
+      <div class="look-text"><h4 class="look-name">Fony PS2</h4><p>Early-2000s 3D as old-timers remember it: a third-person chase camera, 240 lines blown up into fat pixels, vertices that wobble to the pixel grid, textures that swim across big polygons, 15-bit colour with a dither and fog that politely hides the far end of the arena. Controls follow the camera like first person (left and right turn, up and down walk, <code>,</code> and <code>.</code> strafe); walls between you and the camera fade so bombs stay in sight. It is cheap enough for phones.</p><ul class="look-gags"><li>&quot;Memory card (8MB) in slot 1: Kaboom saved.&quot; after a win</li><li>A brick that pops in late at the start of a round</li><li>LOADING… tips between rounds</li><li>Boot splash once per session</li></ul><p class="disc">Parody. Not affiliated with Sony.</p></div>
+    </article>
+    <article class="look">
+      <div class="look-media"><figure class="shot "><img src="/shots/look-ps3.webp" alt="PS3 (Pain Station): brown-green grade, blur on everything but the player, film grain, a bomb at your feet." width="2000" height="1344" loading="lazy" data-zoom><figcaption>PS3 (Pain Station): brown-green grade, blur on everything but the player, film grain, a bomb at your feet.</figcaption></figure><figure class="shot mini"><img src="/shots/splash-ps3.webp" alt="The Pain Station boot splash, installing update 44 of 47." width="2000" height="1344" loading="lazy" data-zoom><figcaption>The Pain Station boot splash, installing update 44 of 47.</figcaption></figure></div>
+      <div class="look-text"><h4 class="look-name">PS3 (Pain Station)</h4><p>Late-2000s seriousness: the same chase camera with a brown-green grade, bloom turned up past reason, depth of field on everything but you, a smear when the camera turns and film grain on top. The intro gets cinematic black bars. On desktop the heavy passes drop one by one (depth of field, then smear, then bloom) if the frame rate dips; phones keep the grade and grain only.</p><ul class="look-gags"><li>&quot;Press [Bomb] to pay respects&quot; when you die</li><li>Trophy unlocked: Died (Bronze), and a few more</li><li>Letterbox during the round intro</li><li>Boot splash that installs update 1 of 47</li></ul><p class="disc">Parody. Not affiliated with Sony.</p></div>
+    </article>
   </div>
 
   <div class="step" id="arenas"><h3>Arenas, themes and floor tiles</h3>
@@ -339,7 +369,7 @@ html { scroll-padding-top: 64px; }
 
   <div class="step" id="phone"><h3>On a phone</h3>
     <p>Virtual joystick, bomb button and an ability button on touch screens, optional vibration and gamepad rumble, an install button, a colour-blind palette, reduce motion, an Offline setting that saves the whole game, and a lighter 3D path (lower resolution, fewer lights) for weaker GPUs.</p>
-    <div class="phones"><figure class="shot "><img src="/shots/phone-home.webp" alt="Home." width="780" height="1688" loading="lazy" data-zoom><figcaption>Home.</figcaption></figure><figure class="shot "><img src="/shots/phone-dlss.webp" alt="In a match, DLSS 6." width="780" height="1688" loading="lazy" data-zoom><figcaption>In a match, DLSS 6.</figcaption></figure><figure class="shot "><img src="/shots/phone-story.webp" alt="Story mode select." width="780" height="1688" loading="lazy" data-zoom><figcaption>Story mode select.</figcaption></figure></div>
+    <div class="phones"><figure class="shot "><img src="/shots/phone-home.webp" alt="Home." width="780" height="1786" loading="lazy" data-zoom><figcaption>Home.</figcaption></figure><figure class="shot "><img src="/shots/phone-dlss.webp" alt="In a match, DLSS 6." width="780" height="1688" loading="lazy" data-zoom><figcaption>In a match, DLSS 6.</figcaption></figure><figure class="shot "><img src="/shots/phone-story.webp" alt="Story mode select." width="780" height="1688" loading="lazy" data-zoom><figcaption>Story mode select.</figcaption></figure></div>
   </div>
 </section>
 

@@ -1,11 +1,11 @@
 # Console-era looks (plan)
 
 Two more graphics modes next to Classic / 3D / DLSS 6 / Bomber Shooter, over the same game state (solo, local, story,
-host, guest, replays). Pure render: no sim change, no `SIM_VERSION` bump. Era parody only: no console brand, logo,
-controller glyphs, boot sound or start-up screen copy; text-only nods with a "Parody. Not affiliated with any console
-maker." line, like DLSS 6.
+host, guest, replays). Pure render: no sim change, no `SIM_VERSION` bump. Era parody, labels "Fony PS2" and "PS3" (subtitle "Pain Station") by request; no logo, controller glyphs, console
+fonts, real boot sound or start-up screen copy; text-only nods with a "Parody. Not affiliated with Sony." line, like
+DLSS 6. Each look has its own short original boot splash (once per session, after a click).
 
-## "128-bit" (early-2000s 3D, third person)
+## "Fony PS2" (early-2000s 3D, third person; gfx key `ps2`)
 
 - Chase camera behind the first human (smoothed, turns with the walk direction), shoulder height, short draw distance.
   Reuses `fpsinput.js` so controls are relative to the camera like first person (left/right turn, up/down walk,
@@ -16,7 +16,7 @@ maker." line, like DLSS 6.
 - Gags (on game time, gated by reduce motion like DLSS): "Memory card slot 1: Kaboom saved" toast after a win,
   a polygon that pops in late, a loading-screen tip between rounds.
 
-## "HD era" (late-2000s parody), a toggle inside the 128-bit mode or its own button
+## "PS3 (Pain Station)" (late-2000s parody, its own button; gfx key `ps3`)
 
 - Same chase camera; brown-green colour grade, bloom far too strong, depth of field on everything but the player,
   motion-blur smear, film grain, a "cinematic" letterbox in the intro freeze, quick-time prompt gag ("Press [Bomb] to
@@ -35,4 +35,4 @@ maker." line, like DLSS 6.
 
 - Chase camera readability in a tight maze (walls hide bombs): camera pitch high enough, walls near the camera
   faded.
-- Phone CPU: low internal resolution helps the 128-bit mode; the HD-era passes are desktop-only.
+- Phone CPU: low internal resolution helps Fony PS2; the PS3 heavy passes are desktop-only.

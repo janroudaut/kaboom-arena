@@ -71,8 +71,9 @@ function applyLook() {
 }
 motion.addEventListener?.("change", applyLook);
 let gnet = null, lastGrid = null, lastCfg = null, lastFloor, hostRules = DEFAULTS, sentGrid = "", snapCount = 0, rtt = 0, pingTimer = 0;
-const GFX = ["classic", "3d", "dlss", "fps"];
-let gfx = "classic", r3 = null, rf = null;
+const GFX = ["classic", "3d", "dlss", "fps", "ps2", "ps3"];
+const LOOKS = ["ps2", "ps3"];
+let gfx = "classic", r3 = null, rf = null, rr = null, fpsBound = false;
 try { gfx = localStorage.getItem("gfx") || "classic"; } catch {}
 if (!GFX.includes(gfx)) gfx = "classic";
 
@@ -85,8 +86,9 @@ function markGfx() {
   for (const b of $("gfx").children) b.setAttribute("aria-checked", b.dataset.gfx === gfx);
 }
 
-const is3 = () => (gfx === "3d" || gfx === "dlss") && !!r3;
-const fpsOn = () => gfx === "fps" && !!rf;
+const is3 = () => (gfx === "3d" || gfx === "dlss" || (LOOKS.includes(gfx) && !!rr)) && !!r3;
+const fpsOn = () => (gfx === "fps" && !!rf) || (LOOKS.includes(gfx) && !!rr && !!r3);
+const bindFps = () => { if (!fpsBound) { fpsBound = true; fps.bind(); } };
 
 async function applyGfx() {
   markGfx();
@@ -96,7 +98,7 @@ async function applyGfx() {
       const { createRendererFps } = await import("./renderfps.js");
       rf = createRendererFps($("cf"));
       rf.setStill(reduced(settings, motion.matches));
-      fps.bind();
+      bindFps();
     } catch (err) {
       console.error(err);
       gfx = "classic";
@@ -104,7 +106,7 @@ async function applyGfx() {
       $("msg").textContent = "Bomber Shooter unavailable.";
     }
   }
-  if ((gfx === "3d" || gfx === "dlss") && !r3) {
+  if ((gfx === "3d" || gfx === "dlss" || LOOKS.includes(gfx)) && !r3) {
     try {
       const { createRenderer3D } = await import("./render3d.js");
       r3 = createRenderer3D($("c3"), $("game"), { onPanel: () => dlssUi().then((u) => u.toggle()) });
@@ -116,11 +118,24 @@ async function applyGfx() {
       $("msg").textContent = "3D graphics unavailable (WebGL or offline).";
     }
   }
-  const three = is3(), first = fpsOn();
+  if (LOOKS.includes(gfx) && r3 && !rr) {
+    try {
+      const { createLooks } = await import("./renderretro.js");
+      rr = createLooks(r3, { face: (g) => (g.me < 0 && mode === "guest" ? g.s.players[0]?.face ?? 2 : fps.face) });
+      bindFps();
+    } catch (err) {
+      console.error(err);
+      gfx = "3d";
+      markGfx();
+      $("msg").textContent = "Console looks unavailable.";
+    }
+  }
+  const three = is3(), first = fpsOn() && !three;
   canvas.hidden = three || first;
   $("c3").hidden = !three;
   $("cf").hidden = !first;
   if (first) rf.resize();
+  rr?.use(three ? gfx : null);
   if (r3) { r3.hud.style.display = three ? "" : "none"; if (three) r3.setDlss(gfx === "dlss"); r3.resize(); }
   if (gfx !== "dlss" || !three) { ui6?.destroy(); ui6 = null; }
 }
@@ -155,7 +170,10 @@ for (const b of $("gfx").children) {
   b.onclick = () => {
     const was = gfx;
     gfx = b.dataset.gfx;
-    applyGfx().then(() => gfx === "dlss" && was !== "dlss" && is3() && dlssUi().then((u) => u.splash()));
+    applyGfx().then(() => {
+      if (gfx === "dlss" && was !== "dlss" && is3()) dlssUi().then((u) => u.splash());
+      if (LOOKS.includes(gfx) && was !== gfx && is3()) import("./renderretro.js").then((m) => m.bootSplash(gfx, { reduced: () => reduced(settings, motion.matches), busy: () => mode === "host" || mode === "guest", chime: () => snd.ui(`boot${gfx[2]}`) }));
+    });
   };
 }
 applyGfx();
@@ -883,7 +901,7 @@ function syncRecap(g) {
 }
 
 function punch({ x, y }) {
-  if (gfx === "fps") return;
+  if (gfx === "fps" || LOOKS.includes(gfx)) return;
   if (is3()) return r3.punch(x, y);
   canvas.style.transformOrigin = `${(x / W) * 100}% ${((y * T + 16) / CH) * 100}%`;
   canvas.animate([{ transform: "scale(1)" }, { transform: "scale(1.07)", offset: 0.25 }, { transform: "scale(1)" }], { duration: 600, easing: "ease-out" });
