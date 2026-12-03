@@ -14,7 +14,7 @@ export const SFX_INFO = {
   pick8: [6, 60], pick9: [6, 60], pick10: [6, 60], pick11: [6, 60], pick12: [6, 60],
   throw: [5, 120], freeze: [7, 200], minearm: [7, 150], plant: [2, 150], cluster: [6, 200],
   ab1: [5, 150], ab2: [5, 150], ab3: [6, 150], ab4: [5, 150], ab5: [5, 150], ab6: [6, 150], ab7: [6, 150], ab8: [5, 150], ab9: [6, 150],
-  siren: [6, 4000], busted: [9, 0], boot2: [4, 0], boot3: [4, 0],
+  siren: [6, 4000], busted: [9, 0], boot2: [4, 0], boot3: [4, 0], tally: [3, 0],
 };
 export const VOICES = 16;
 const JINGLES = new Set(["start", "win", "lose", "draw", "matchwin", "matchlose"]);

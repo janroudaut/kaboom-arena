@@ -1,36 +1,38 @@
-// "Bomber Shooter": first-person raycast renderer. Same game state as the other renderers (a pure view).
+// "Bomberstein 3D": first-person raycast renderer. Same game state as the other renderers (a pure view).
 // Low-res ImageData (reused), CSS pixelated upscale, no per-frame allocation in the 3D pass, nothing runs unless draw() is called.
-import { W as GW, H as GH, T, SUDDEN, B_MINE, FLY_TICKS, SPIKE, TELE, POTATO_TICKS } from "./sim.js";
+import { W as GW, H as GH, T, SUDDEN, B_MINE, FLY_TICKS, SPIKE, TELE, POTATO_TICKS, VAULT } from "./sim.js";
 import { placeBubble } from "./director.js";
 import { EMOTES, emoteLook } from "./emote.js";
 import { themeOf, teamInfo, teamsOf, curseText, hudEntries, bombPos, palette, view, mineSeen, abilityInfo, heldBombs, humansOf, foeLook, FLOORC, EVENT_INFO, spikePhase, eventText, modeText, isCop, LIGHTS, sirenPhase, outText } from "./look.js";
 import { ICONS } from "./render.js";
-import { cast, newRay, OX, OY, DX, DY, T as RT, SIDE, TILE, CELL, U, texU, planeOf, project, angDiff } from "./raycast.js";
+import { cast, newRay, OX, OY, DX, DY, T as RT, SIDE, TILE, CELL, U, texU, planeOf, project } from "./raycast.js";
 import { fps } from "./fpsinput.js";
 import * as X from "./fpstex.js";
+import { turnYaw, newFace, faceStep, tallyOf, tallyAt } from "./fpshud.js";
 
 const MOBILE = matchMedia("(pointer: coarse)").matches;
 const CH = MOBILE ? 150 : 200, BAR = 28, MINI = MOBILE ? 3 : 4, MAXS = 220;
-const FOG = 0.065, MIN_LIGHT = 0.22, FACE_DARK256 = 200;
+const FOG = 0.03, MIN_LIGHT = 0.55, FACE_DARK256 = 176, VCELL = VAULT[1] * GW + VAULT[0];
+const FLOOR_RGB = [0x78, 0x78, 0x78], CEIL_RGB = [0x38, 0x38, 0x38];
 const NUMS = [], PAIRS = [], num = (n) => (NUMS[n] ??= String(n)), pair = (a, b) => (PAIRS[a * 32 + b] ??= `${a}/${b}`);
 const FACING = [[0, -1], [1, 0], [0, 1], [-1, 0]], WALLM = 31;
-const PIX = '8px "Press Start 2P", monospace';
+const PCTS = [], PIX = '8px "Press Start 2P", monospace';
 
-export function createRendererFps(canvas) {
+export function createRendererFps(canvas, { beep = () => {} } = {}) {
   const c = canvas.getContext("2d", { alpha: false });
   let cw = 320, vh = CH - BAR, K = vh * 1.1, img = null, buf = null, bufI = null, zbuf = null, camX = null;
   let still = false, need = true, lastDraw = 0, lastNow = 0, ms = 0, errMsg = "";
-  let yaw = 0, bobPh = 0, bobAmp = 0, lastWalk = -1, flick = 1;
+  let yaw = 0, bobPh = 0, bobAmp = 0, lastWalk = -1, vault = false;
   let miniOn = true;
   try { miniOn = localStorage.getItem("fpsmap") !== "0"; } catch {}
 
   const hit = newRay(), pl = { x: 0.5, y: 0.5 }, pr = new Float64Array(2), spot = { x: 0.5, y: 0.5, tail: true };
   const sh = new Uint32Array(256);
-  let fogR = 0, fogG = 0, fogB = 0, fogPack = 0, ceilRgb = [0, 0, 0];
+  let fogR = 0, fogG = 0, fogB = 0;
   let thKey = "", T_ = null, palRef = null, P_ = null, F_ = null, C_ = null;
-  const ringCache = new Map(), portraits = new Map(), faceCache = new Map(), digits = [0, 1, 2, 3].map(X.digitTex);
+  const ringCache = new Map(), faceCache = new Map(), digits = [0, 1, 2, 3].map(X.digitTex);
   const items = ICONS.map(X.fromCanvas);
-  const shadow = X.shadowTex(), bigBomb = X.toCanvas(X.bigBombTex());
+  const shadow = X.shadowTex(), bigBomb = [0, 1].map((f) => X.toCanvas(X.bigBombTex(f))), vaultT = X.vaultTex(FLOORC.bank);
   const flames = [0, 1, 2].map((f) => X.flameTex(f)), iceFlames = [0, 1, 2].map((f) => X.flameTex(f, true));
   const bombs = [0, 1, 2, 3, 4].map((k) => [[0, 0], [0, 1], [1, 0], [1, 1]].map(([r, s]) => X.bombTex(!!r, !!s, k)));
   const frost = X.auraTex(X.rgba("#9ee0ff", 120), X.rgba("#ffffff", 220));
@@ -54,7 +56,9 @@ export function createRendererFps(canvas) {
   let ns = 0, camPX = 0, camPY = 0, dirX = 0, dirY = -1;
 
   // me / transient HUD state
-  const me = { id: 0, bombs: 0, grinUntil: 0, throwAt: -1e9, deadAt: -1e9, alive: true, tick: -1 };
+  const me = { id: 0, bombs: 0, throwAt: -1e9, deadAt: -1e9, alive: true, tick: -1, fresh: true };
+  const mood = newFace(), tv = [0, 0, 0], tshow = new Array(5);
+  let tallyAt0 = -1, beeps = 0;
 
   function resize() {
     const iw = innerWidth, ih = innerHeight, asp = Math.min(2.1, Math.max(4 / 3, iw / ih));
@@ -73,16 +77,14 @@ export function createRendererFps(canvas) {
     const k = Math.min(iw / cw, ih / CH);
     canvas.style.width = `${cw * k}px`;
     canvas.style.height = `${CH * k}px`;
+    c.imageSmoothingEnabled = false;
     need = true;
   }
 
   function setLook(th) {
     thKey = th.key;
-    T_ = { stone: X.stoneTex(th), brick: X.brickTex(th), floor: X.floorTex(th), th };
-    const fog = X.mixHex(th.hard[2], "#000000", 0.55), ceil = X.mixHex(th.hard[2], "#000000", 0.25);
-    fogR = parseInt(fog.slice(1, 3), 16); fogG = parseInt(fog.slice(3, 5), 16); fogB = parseInt(fog.slice(5, 7), 16);
-    ceilRgb = [1, 3, 5].map((i) => parseInt(ceil.slice(i, i + 2), 16));
-    fogPack = (0xff000000 | (fogB << 16) | (fogG << 8) | fogR) >>> 0;
+    T_ = { stone: X.stoneTex(th), brick: X.brickTex(th), th };
+    fogR = fogG = fogB = 0x1c;
   }
 
   function setPalette(pal) {
@@ -96,22 +98,16 @@ export function createRendererFps(canvas) {
     faceCache.clear();
   }
 
-  const faceOf = (kind, id) => {
-    const k = `${kind}${id}`;
+  const faceOf = (kind, id, v) => {
+    const k = `${kind}${id}${v}`;
     let f = faceCache.get(k);
-    if (!f) faceCache.set(k, (f = X.toCanvas(X.faceTex(kind, palRef.suit[id & 3], palRef.dark[id & 3]))));
+    if (!f) faceCache.set(k, (f = X.toCanvas(X.faceTex(kind, palRef.suit[id & 3], palRef.dark[id & 3], v))));
     return f;
-  };
-
-  const portrait = (id) => {
-    let im = portraits.get(id);
-    if (!im) { im = new Image(); im.src = `/portraits/${id}.webp`; portraits.set(id, im); }
-    return im.complete && im.naturalWidth ? im : null;
   };
 
   // 0..256 integer so nothing is boxed per call.
   const light = (d) => {
-    const v = (d * FOG < 1 - MIN_LIGHT ? 1 - d * FOG : MIN_LIGHT) * flick * 256;
+    const v = (d * FOG < 1 - MIN_LIGHT ? 1 - d * FOG : MIN_LIGHT) * 256;
     return v > 256 ? 256 : v | 0;
   };
 
@@ -125,27 +121,28 @@ export function createRendererFps(canvas) {
   }
 
   // ---------- 3D pass ----------
+  // One ray per 2 columns: chunky early-90s walls (cw is even).
   function walls(grid, hz) {
     const stone = T_.stone, brick = T_.brick;
     hit[OX] = camPX; hit[OY] = camPY;
-    for (let x = 0; x < cw; x++) {
-      const k = camX[x], rx = dirX + pl.x * k, ry = dirY + pl.y * k;
+    for (let x = 0; x < cw; x += 2) {
+      const k = (2 * (x + 1)) / cw - 1, rx = dirX + pl.x * k, ry = dirY + pl.y * k;
       hit[DX] = rx; hit[DY] = ry;
       cast(grid, GW, GH, hit);
       const t = hit[RT] < 0.05 ? 0.05 : hit[RT];
-      zbuf[x] = t;
+      zbuf[x] = zbuf[x + 1] = t;
       const lh = K / t, top = hz - lh / 2;
       let y0 = Math.ceil(top), y1 = Math.floor(hz + lh / 2);
-      const side = hit[SIDE], tp = hit[TILE] === 1 ? stone : brick;
+      const side = hit[SIDE], cell = hit[CELL] | 0, tp = hit[TILE] !== 1 ? brick : vault && cell === VCELL ? vaultT : stone;
       const tx = Math.min(WALLM, (texU(hit[U], side, rx, ry) * 32) | 0);
       const step = 32 / lh;
       let pos = (Math.max(y0, 0) - top) * step;
       if (y0 < 0) y0 = 0;
       if (y1 > vh) y1 = vh;
       shadePal(tp, side ? (light(t) * FACE_DARK256) >> 8 : light(t));
-      if (nQk && qk[hit[CELL] | 0]) for (let i = 1; i < tp.n; i++) { const p = sh[i]; sh[i] = (p & 0xff000000) | ((((p >> 16 & 255) + 3 * 170) >> 2) << 16) | ((((p >> 8 & 255) + 3 * 236) >> 2) << 8) | (((p & 255) + 3 * 255) >> 2); }
+      if (nQk && qk[cell]) for (let i = 1; i < tp.n; i++) { const p = sh[i]; sh[i] = (p & 0xff000000) | ((((p >> 16 & 255) + 3 * 170) >> 2) << 16) | ((((p >> 8 & 255) + 3 * 236) >> 2) << 8) | (((p & 255) + 3 * 255) >> 2); }
       const base = tx * 32, idx = tp.idx;
-      for (let y = y0, o = y0 * cw + x; y < y1; y++, o += cw) { buf[o] = sh[idx[base + ((pos | 0) & 31)]]; pos += step; }
+      for (let y = y0, o = y0 * cw + x; y < y1; y++, o += cw) { buf[o] = buf[o + 1] = sh[idx[base + ((pos | 0) & 31)]]; pos += step; }
     }
   }
 
@@ -199,33 +196,22 @@ export function createRendererFps(canvas) {
     }
   }
 
+  // Flat floor and ceiling; floor tiles and the hill zone are textured overlays on the flat floor only where they exist.
   function floorCeil(hz) {
-    const fl = T_.floor, idx = fl.idx;
     const hzi = Math.max(0, Math.min(vh, Math.round(hz)));
-    for (let y = 0; y < hzi; y++) {
-      const f = light((0.5 * K) / (hz - y + 0.5)), g = 256 - f;
-      bufI.fill(0xff000000 | (((ceilRgb[2] * f + fogB * g) >> 8) << 16) | (((ceilRgb[1] * f + fogG * g) >> 8) << 8) | ((ceilRgb[0] * f + fogR * g) >> 8), y * cw, y * cw + cw);
-    }
+    for (let y = 0; y < hzi; y++) bufI.fill(0xff000000 | (CEIL_RGB[2] << 16) | (CEIL_RGB[1] << 8) | CEIL_RGB[0], y * cw, y * cw + cw);
     const rx0 = dirX - pl.x, ry0 = dirY - pl.y, sx = (2 * pl.x) / cw, sy = (2 * pl.y) / cw;
     for (let y = hzi; y < vh; y++) {
-      const rd = (0.5 * K) / (y - hz + 0.5);
-      const lf = light(rd);
-      shadePal(fl, lf);
+      const rd = (0.5 * K) / (y - hz + 0.5), lf = light(rd), g = 256 - lf;
+      const flat = 0xff000000 | (((FLOOR_RGB[2] * lf + fogB * g) >> 8) << 16) | (((FLOOR_RGB[1] * lf + fogG * g) >> 8) << 8) | ((FLOOR_RGB[0] * lf + fogR * g) >> 8);
+      if (!nOv) { bufI.fill(flat, y * cw, y * cw + cw); continue; }
       let fx = (camPX + rd * rx0) * 32, fy = (camPY + rd * ry0) * 32;
       const dx = rd * sx * 32, dy = rd * sy * 32;
-      if (nOv) {
-        const g = 256 - lf;
-        for (let x = 0, o = y * cw; x < cw; x++, o++) {
-          let p = shI[idx[((fy & 63) << 6) | (fx & 63)]];
-          const tx = fx >> 5, ty = fy >> 5;
-          if ((tx >>> 0) < GW && (ty >>> 0) < GH) { const k = ov[ty * GW + tx]; if (k) p = overlayPx(k, fx & 31, fy & 31, p, lf, g); }
-          bufI[o] = p;
-          fx += dx; fy += dy;
-        }
-        continue;
-      }
       for (let x = 0, o = y * cw; x < cw; x++, o++) {
-        buf[o] = sh[idx[((fy & 63) << 6) | (fx & 63)]];
+        let p = flat;
+        const tx = fx >> 5, ty = fy >> 5;
+        if ((tx >>> 0) < GW && (ty >>> 0) < GH) { const k = ov[ty * GW + tx]; if (k) p = overlayPx(k, fx & 31, fy & 31, p, lf, g); }
+        bufI[o] = p;
         fx += dx; fy += dy;
       }
     }
@@ -424,25 +410,24 @@ export function createRendererFps(canvas) {
     c.fillRect(x0 + camPX * S + dirX * 3 - 1, y0 + camPY * S + dirY * 3 - 1, 2, 2);
   }
 
+  const variantOf = (g) => {
+    const id = g.story?.id;
+    if (!id) return me.id & 3;
+    let h = 0;
+    for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
+    return h & 3;
+  };
+
   function face(g, p, s, clock) {
-    const id = me.id & 3;
-    let kind = "idle";
-    if (!p.alive) kind = "dead";
-    else {
-      let scared = false;
-      const px = p.x / T, py = p.y / T;
-      for (let i = 0; i < s.flames.length && !scared; i++) scared = Math.hypot(s.flames[i].x + 0.5 - px, s.flames[i].y + 0.5 - py) < 1.5;
-      for (let i = 0; i < s.bombs.length && !scared; i++) scared = s.bombs[i].owner !== me.id && s.bombs[i].t < 60 && Math.hypot(s.bombs[i].x + 0.5 - px, s.bombs[i].y + 0.5 - py) < 2.5;
-      kind = scared ? "scared" : clock < me.grinUntil ? "grin" : !still && clock % 3300 < 130 ? "blink" : "idle";
-    }
+    let near = 0;
+    const px = p.x / T, py = p.y / T;
+    for (let i = 0; i < s.flames.length; i++) if (Math.abs(s.flames[i].x + 0.5 - px) < 2.5 && Math.abs(s.flames[i].y + 0.5 - py) < 2.5) near++;
+    const kind = faceStep(mood, p.alive, g.rs ? g.rs.items[me.id] | 0 : 0, near, clock, still);
     const fx = cw / 2 - 12, fy = vh + 2;
     c.fillStyle = "#06060c"; c.fillRect(fx - 2, fy - 1, 28, 27);
-    const pt = g.story ? portrait(g.story.id) : null;
-    if (pt) {
-      const sx = kind === "scared" && !still ? ((clock / 50) & 1) * 2 - 1 : 0;
-      c.drawImage(pt, fx + sx, fy, 24, 24);
-      if (kind === "dead") { c.fillStyle = "#c0101088"; c.fillRect(fx, fy, 24, 24); c.fillStyle = "#000"; for (let k = 0; k < 8; k++) { c.fillRect(fx + 5 + k, fy + 6 + k, 2, 2); c.fillRect(fx + 12 - k, fy + 6 + k, 2, 2); } }
-    } else c.drawImage(faceOf(kind, id), fx, fy);
+    if (kind === "dead") c.globalAlpha = 0.7;
+    c.drawImage(faceOf(kind, me.id, variantOf(g)), fx, fy);
+    c.globalAlpha = 1;
     c.strokeStyle = "#3a3a52"; c.lineWidth = 1; c.strokeRect(fx - 1.5, fy - 0.5, 27, 25);
   }
 
@@ -484,20 +469,21 @@ export function createRendererFps(canvas) {
     txt(t, Math.max(3, x) + 16, y + 10, "#fff");
   }
 
+  // Held bomb as the "weapon", drawn at 2x (1x on the short phone view) like a chunky early-90s gun sprite.
   function hand(p, s, clock) {
     if (!p.alive) return;
-    const ready = me.bombs < p.bombs && p.curse?.type !== "nobomb";
+    const z = vh >= 160 ? 2 : 1, ready = me.bombs < p.bombs && p.curse?.type !== "nobomb";
     const d = still ? 1e9 : clock - me.throwAt, cx = cw / 2;
-    const dip = d < 160 ? Math.sin((d / 160) * Math.PI) * 5 : 0;
-    const hy = vh - 24 + dip;
+    const dip = (d < 160 ? Math.sin((d / 160) * Math.PI) * 4 : 0) * z, bob = still ? 0 : Math.sin(bobPh) * z * bobAmp;
+    const hy = vh - 20 * z + dip + Math.abs(bob);
     if (ready || d < 220) {
-      let by = vh - 40;
-      if (d < 220) by -= d * 0.17;
-      else if (d < 380) by += 14;
-      else if (d < 460) by += 14 * (1 - (d - 380) / 80);
-      if (ready && d >= 380 || d < 220) c.drawImage(bigBomb, Math.round(cx - 15), Math.round(by + dip));
+      let by = vh - 37 * z + Math.abs(bob);
+      if (d < 220) by -= d * 0.15 * z;
+      else if (d < 380) by += 15 * z;
+      else if (d < 460) by += 15 * z * (1 - (d - 380) / 80);
+      if (ready && d >= 380 || d < 220) c.drawImage(bigBomb[still ? 0 : (clock / 90) & 1], Math.round(cx - 15 * z + bob), Math.round(by + dip), 30 * z, 34 * z);
     }
-    c.drawImage(P_.hand[me.id & 3], Math.round(cx - 22), Math.round(hy));
+    c.drawImage(P_.hand[me.id & 3], Math.round(cx - 22 * z + bob), Math.round(hy), 44 * z, 24 * z);
   }
 
   function banner(g) {
@@ -572,13 +558,44 @@ export function createRendererFps(canvas) {
     c.textBaseline = "alphabetic";
   }
 
+  const TALLY_ROWS = ["KILL RATIO", "BRICKS", "ITEMS"];
+  // End-of-round stats card (only while main.js holds the round on its recap), counting up with a beep per step.
+  function tally(g, s, clock) {
+    if (tallyAt0 < 0) {
+      tallyAt0 = clock;
+      beeps = 0;
+      const tm = teamsOf(s);
+      let foes = 0, bricks = 0;
+      for (let i = 0; i < s.players.length; i++) if (i !== me.id && !s.players[i].dormant && !(tm && tm[i] === tm[me.id])) foes++;
+      for (let i = 0; i < GW * GH; i++) if (s.grid[i] === 2) bricks++;
+      const v = tallyOf(g.rs, me.id, foes, bricks, s.items.length);
+      tv[0] = v[0]; tv[1] = v[1]; tv[2] = v[2];
+    }
+    tallyAt(tv, clock - tallyAt0, tshow, still);
+    if (tshow[3] > beeps) { if (!still) beep(); beeps = tshow[3]; }
+    const x0 = Math.max(4, cw / 2 - 100), x1 = Math.min(cw - 4, cw / 2 + 100);
+    c.fillStyle = "#0c1830"; c.fillRect(0, 0, cw, vh);
+    c.fillStyle = "#ffd23c"; c.fillRect(0, 2, cw, 1); c.fillRect(0, vh - 3, cw, 1);
+    c.font = PIX;
+    txt("ROUND COMPLETE", cw / 2, 20, "#ffd23c", "center");
+    const fs = vh >= 160 ? 48 : 24;
+    c.drawImage(faceOf(s.players[me.id]?.alive ? "grin" : "dead", me.id, variantOf(g)), cw / 2 - fs / 2, 28, fs, fs);
+    for (let i = 0; i < 3; i++) {
+      const y = 44 + fs + i * 16;
+      txt(TALLY_ROWS[i], x0, y, "#fff");
+      txt((PCTS[tshow[i]] ??= `${tshow[i]}%`), x1, y, tshow[i] === 100 ? "#ffd23c" : "#fff", "right");
+    }
+    if (tshow[4]) txt(MOBILE ? "TAP TO GO ON" : "PRESS A KEY", cw / 2, vh - 10, "#9aa4c0", "center");
+  }
+
   function track(g, p, s, clock) {
-    if (s.tick < me.tick || me.id !== (g.me >= 0 ? g.me : 0)) { me.deadAt = -1e9; me.alive = true; }
+    me.fresh = me.tick < 0 || s.tick < me.tick || me.id !== (g.me >= 0 ? g.me : 0);
+    if (me.fresh) { me.deadAt = -1e9; me.alive = true; tallyAt0 = -1; }
     me.tick = s.tick;
     me.id = g.me >= 0 ? g.me : 0;
     let own = 0;
     for (let i = 0; i < s.bombs.length; i++) if (s.bombs[i].owner === me.id) own++;
-    if (own > me.bombs && p.alive) { me.grinUntil = clock + 700; me.throwAt = clock; }
+    if (own > me.bombs && p.alive) me.throwAt = clock;
     me.bombs = own;
     if (me.alive && !p.alive) me.deadAt = clock;
     me.alive = p.alive;
@@ -599,9 +616,7 @@ export function createRendererFps(canvas) {
       lastNow = now;
       track(g, p, s, clock);
 
-      const target = (fps.face * Math.PI) / 2, d = angDiff(yaw, target);
-      if (still || Math.abs(d) < 0.002) yaw = target;
-      else yaw += d * (1 - Math.exp(-dt * 16));
+      yaw = turnYaw(yaw, (fps.face * Math.PI) / 2, dt, still || me.fresh);
       dirX = Math.sin(yaw); dirY = -Math.cos(yaw);
       planeOf(dirX, dirY, cw / (2 * K), pl);
       camPX = p.x / T; camPY = p.y / T;
@@ -610,7 +625,7 @@ export function createRendererFps(canvas) {
       lastWalk = p.walk;
       bobAmp += ((moving && !still ? 1 : 0) - bobAmp) * Math.min(1, dt * 10);
       bobPh += dt * 11 * bobAmp;
-      flick = still ? 1 : 1 - 0.07 * (0.5 + 0.5 * Math.sin(clock * 0.011) * Math.sin(clock * 0.0173));
+      vault = !!(s.bank || s.wanted);
       const hz = vh / 2 + (still ? 0 : Math.sin(bobPh) * 1.6 * bobAmp);
 
       buildOv(s);
@@ -638,6 +653,7 @@ export function createRendererFps(canvas) {
       if (g.call) callout(g);
       if (g.bub && (g.bub[0] || g.bub[1])) bubbles(g, hz);
       if (g.emo) emotes(g, hz);
+      if (g.tally && g.rs) tally(g, s, clock);
       ms += (performance.now() - now - ms) * 0.05;
     } catch (err) {
       if (String(err) !== errMsg) console.error((errMsg = String(err)), err);

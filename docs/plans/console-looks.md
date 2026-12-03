@@ -1,6 +1,6 @@
 # Console-era looks (plan)
 
-Two more graphics modes next to Classic / 3D / DLSS 6 / Bomber Shooter, over the same game state (solo, local, story,
+Two more graphics modes next to Classic / 3D / DLSS 6 / Bomberstein 3D, over the same game state (solo, local, story,
 host, guest, replays). Pure render: no sim change, no `SIM_VERSION` bump. Era parody, labels "Fony PS2" and "PS3" (subtitle "Pain Station") by request; no logo, controller glyphs, console
 fonts, real boot sound or start-up screen copy; text-only nods with a "Parody. Not affiliated with Sony." line, like
 DLSS 6. Each look has its own short original boot splash (once per session, after a click).

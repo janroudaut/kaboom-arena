@@ -96,14 +96,14 @@ async function applyGfx() {
   if (gfx === "fps" && !rf) {
     try {
       const { createRendererFps } = await import("./renderfps.js");
-      rf = createRendererFps($("cf"));
+      rf = createRendererFps($("cf"), { beep: () => snd.ui("tally") });
       rf.setStill(reduced(settings, motion.matches));
       bindFps();
     } catch (err) {
       console.error(err);
       gfx = "classic";
       markGfx();
-      $("msg").textContent = "Bomber Shooter unavailable.";
+      $("msg").textContent = "Bomberstein 3D unavailable.";
     }
   }
   if ((gfx === "3d" || gfx === "dlss" || LOOKS.includes(gfx)) && !r3) {
@@ -896,6 +896,7 @@ function syncRecap(g) {
   const el = $("recap");
   el.classList.toggle("on", want);
   if (!want) return;
+  el.classList.toggle("ghost", gfx === "fps");
   fillRecap(el, g, !!g.s.survival || (g.win > 0 && g.scores.some((x) => x >= g.win)));
   el.append(Object.assign(document.createElement("small"), { textContent: "Tap or press a key to continue" }));
 }
@@ -924,6 +925,8 @@ function feelStep(g) {
   g.ts = mode === "replay" ? 1 : slow;
   if (fd.punch) { punch(fd.punch); fd.punch = null; }
   syncRecap(g);
+  g.rs = fd.tracker.round();
+  g.tally = recapOn && gfx === "fps";
   if (g.pending) { g.pending = false; commit(g).catch(console.error); }
 }
 

@@ -1,4 +1,4 @@
-// First-person controls for "Bomber Shooter": turns the merged {dx, dy, bomb} input into an axis-aligned sim input.
+// First-person controls for "Bomberstein 3D": turns the merged {dx, dy, bomb} input into an axis-aligned sim input.
 // left/right = 90 degree turn (edge-triggered, then repeats while held), up/down = forward/back along the facing axis.
 import { FACES } from "./raycast.js";
 

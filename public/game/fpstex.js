@@ -34,48 +34,55 @@ function transposed(t) {
   return { ...t, idx: out };
 }
 
-export const WALL = 32, FLOOR = 64;
+export const WALL = 32;
+
+// Bold wall art drawn on a 16x16 grid, each texel doubled into the 32x32 sampled texture (chunky early-90s pixels).
+function chunky(cols, draw) {
+  const t = tex(16, 16, cols, draw), idx = new Uint8Array(WALL * WALL);
+  for (let y = 0; y < WALL; y++) for (let x = 0; x < WALL; x++) idx[y * WALL + x] = t.idx[(y >> 1) * 16 + (x >> 1)];
+  return transposed({ ...t, w: WALL, h: WALL, idx });
+}
 
 export function stoneTex(th) {
-  const r = lcg(11), [base, hi, lo, face, fhi, flo, stud] = th.hard;
-  return transposed(tex(WALL, WALL, [base, hi, lo, face, fhi, flo, stud], (p) => {
-    p.rect(0, 0, 32, 32, 1);
-    p.rect(0, 0, 32, 2, 2); p.rect(0, 0, 2, 32, 2);
-    p.rect(0, 30, 32, 2, 3); p.rect(30, 0, 2, 32, 3);
-    p.rect(4, 4, 24, 24, 4);
-    p.rect(4, 4, 24, 1, 5); p.rect(4, 4, 1, 24, 5);
-    p.rect(4, 27, 24, 1, 6); p.rect(27, 4, 1, 24, 6);
-    for (const [x, y] of [[6, 6], [23, 6], [6, 23], [23, 23]]) p.rect(x, y, 3, 3, 7);
-    p.rect(11, 11, 10, 10, 6); p.rect(12, 12, 9, 9, 5); p.rect(12, 12, 8, 8, 4);
-    for (let k = 0; k < 22; k++) { const x = 5 + ((r() * 22) | 0), y = 5 + ((r() * 22) | 0); if (x < 10 || x > 21 || y < 10 || y > 21) p.dot(x, y, r() < 0.5 ? 5 : 6); }
-  }));
+  const [base, hi, lo, face, fhi] = th.hard;
+  return chunky([mixHex(lo, "#000000", 0.35), base, face, fhi, lo, hi], (p) => {
+    p.rect(0, 0, 16, 16, 1);
+    const rows = [[0, 4, [0, 6, 11]], [4, 4, [3, 9, 14]], [8, 4, [0, 5, 12]], [12, 4, [2, 8, 13]]];
+    rows.forEach(([y, h, xs], r) => {
+      const edges = [...xs, 16 + xs[0]];
+      for (let k = 0; k < xs.length; k++) {
+        const x0 = edges[k] + 1, x1 = edges[k + 1], c = (r + k) % 3 === 0 ? 3 : 2;
+        for (const o of [0, 16]) {
+          p.rect(x0 - o, y + 1, x1 - x0, h - 1, c);
+          p.rect(x0 - o, y + 1, x1 - x0, 1, c === 3 ? 4 : 6);
+          p.rect(x0 - o, y + h - 1, x1 - x0, 1, 5);
+        }
+      }
+    });
+  });
 }
 
 export function brickTex(th) {
-  const r = lcg(5), [base, brick, hi] = th.soft;
-  return transposed(tex(WALL, WALL, [base, brick, hi, mixHex(brick, "#000000", 0.2), mixHex(brick, "#ffffff", 0.12)], (p) => {
-    p.rect(0, 0, 32, 32, 1);
-    for (let row = 0; row < 4; row++) {
-      for (let x0 = (row & 1 ? 8 : 0) - 16; x0 < 32; x0 += 16) {
-        const c = [2, 2, 4, 5][(r() * 4) | 0];
-        p.rect(x0, row * 8 + 1, 15, 7, c);
-        p.rect(x0, row * 8 + 1, 15, 1, 3);
-        p.rect(x0, row * 8 + 7, 15, 1, 1);
-        for (let k = 0; k < 3; k++) p.dot(x0 + 1 + ((r() * 13) | 0), row * 8 + 3 + ((r() * 3) | 0), r() < 0.5 ? 4 : 3);
-      }
+  const [base, brick, hi] = th.soft;
+  return chunky([mixHex(hi, "#808080", 0.5), brick, mixHex(brick, "#000000", 0.3), hi, base], (p) => {
+    p.rect(0, 0, 16, 16, 1);
+    for (let row = 0; row < 4; row++) for (let x0 = row & 1 ? -4 : 0; x0 < 16; x0 += 8) {
+      p.rect(x0 + 1, row * 4 + 1, 7, 3, 2);
+      p.rect(x0 + 1, row * 4 + 1, 7, 1, 4);
+      p.rect(x0 + 1, row * 4 + 3, 7, 1, 3);
+      p.dot(x0 + 7, row * 4 + 2, 3);
     }
-  }));
+  });
 }
 
-// 2x2 tiles of 32 texels: tile parity is bit 5 of each coordinate, so the checker wraps seamlessly.
-export function floorTex(th) {
-  const specks = [[3, 4], [10, 2], [6, 11], [12, 9]];
-  return tex(FLOOR, FLOOR, [th.ground[0], th.ground[1], th.speck[0], th.speck[1]], (p) => {
-    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
-      const k = (i + j) & 1;
-      p.rect(i * 32, j * 32, 32, 32, 1 + k);
-      for (const [x, y] of specks) p.rect(i * 32 + (x + k * 2) * 2, j * 32 + y * 2, 4, 2, 3 + k);
-    }
+// Bank/heist vault door: steel plates, rivets and a big dial.
+export function vaultTex(gold) {
+  return chunky(["#2a3038", "#6a7480", "#9aa4b0", "#c8d0d8", gold, mixHex(gold, "#000000", 0.4)], (p) => {
+    p.rect(0, 0, 16, 16, 2);
+    p.rect(0, 0, 16, 1, 4); p.rect(0, 0, 1, 16, 3); p.rect(0, 15, 16, 1, 1); p.rect(15, 0, 1, 16, 1);
+    for (const [x, y] of [[2, 2], [13, 2], [2, 13], [13, 13]]) { p.dot(x, y, 4); p.dot(x + 1, y + 1, 1); }
+    p.disc(8, 8, 5, 1); p.disc(8, 8, 4, 6); p.disc(8, 8, 2.5, 5);
+    p.rect(7, 4, 2, 8, 6); p.rect(4, 7, 8, 2, 6); p.disc(8, 8, 1.2, 4);
   });
 }
 
@@ -156,30 +163,45 @@ export function toCanvas(t) {
   return cv;
 }
 
-export const FACE_KINDS = ["idle", "blink", "grin", "scared", "dead"];
-export function faceTex(kind, suit, dark) {
-  return tex(24, 24, [suit, dark, "#ffd9b0", "#111111", "#e8453c", "#ffffff", "#6cc8ff", "#e8607a"], (p) => {
-    const [SU, DK, SK, EY, RD, WH, BL, TG] = [1, 2, 3, 4, 5, 6, 7, 8];
-    p.rect(10, 0, 4, 4, RD); p.dot(11, 1, WH);
-    p.disc(12, 13, 10.5, SU);
-    p.rect(2, 14, 20, 1, DK);
-    p.rect(5, 8, 14, 11, SK);
+export const FACE_KINDS = ["idle", "left", "right", "grin", "grimace", "dead"];
+// Status-bar face: a bomber helmet in the suit colour, headgear variant 0..3 per fighter; "dead" is a pale ghost.
+export function faceTex(kind, suit, dark, variant = 0) {
+  const dead = kind === "dead";
+  const su = dead ? mixHex(suit, "#d8ecff", 0.65) : suit, dk = dead ? mixHex(dark, "#a0b8d0", 0.6) : dark;
+  return tex(24, 24, [su, dk, dead ? "#dceef6" : "#ffd2a6", "#14141c", "#e8453c", "#ffffff", "#6cc8ff", dead ? "#a8c4d4" : "#e0a878", "#7a1c20"], (p) => {
+    const [SU, DK, SK, EY, RD, WH, BL, SD, MO] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    p.disc(12, 12, 10.5, SU);
+    p.rect(3, 6, 2, 8, DK); p.rect(19, 6, 2, 8, DK);
+    if (variant === 0) { p.rect(11, 0, 2, 3, DK); p.rect(10, 0, 4, 2, RD); p.dot(10, 0, WH); }
+    else if (variant === 1) { p.rect(4, 6, 16, 2, RD); p.rect(20, 7, 3, 2, RD); p.dot(22, 10, RD); }
+    else if (variant === 2) for (const x of [6, 9, 12, 15]) { p.rect(x, 1, 2, 2, DK); p.rect(x + 1, 0, 1, 1, DK); }
+    else { p.rect(4, 5, 16, 2, EY); p.rect(5, 5, 5, 1, BL); }
+    p.rect(5, 8, 14, 11, SK); p.rect(6, 19, 12, 1, SK); p.rect(8, 20, 8, 1, SD);
     p.dot(5, 8, SU); p.dot(18, 8, SU); p.dot(5, 18, SU); p.dot(18, 18, SU);
-    if (kind === "dead") {
-      for (let k = 0; k < 4; k++) { p.dot(7 + k, 10 + k, EY); p.dot(10 - k, 10 + k, EY); p.dot(14 + k, 10 + k, EY); p.dot(17 - k, 10 + k, EY); }
-      p.rect(9, 16, 7, 1, EY); p.rect(12, 17, 3, 2, TG);
-    } else if (kind === "scared") {
-      p.rect(7, 10, 5, 6, WH); p.rect(13, 10, 5, 6, WH);
-      p.rect(9, 12, 2, 3, EY); p.rect(14, 12, 2, 3, EY);
-      p.rect(11, 16, 3, 3, EY); p.rect(20, 6, 2, 3, BL); p.dot(20, 9, BL);
-    } else if (kind === "grin") {
-      p.rect(7, 11, 4, 2, EY); p.rect(14, 11, 4, 2, EY);
-      p.rect(8, 15, 9, 3, EY); p.rect(9, 15, 7, 2, WH); p.rect(12, 15, 1, 2, EY);
-    } else {
-      if (kind === "blink") { p.rect(7, 13, 4, 1, EY); p.rect(14, 13, 4, 1, EY); }
-      else { p.rect(8, 11, 3, 4, EY); p.rect(14, 11, 3, 4, EY); p.dot(8, 11, WH); p.dot(14, 11, WH); }
-      p.rect(10, 16, 5, 1, EY); p.dot(9, 15, EY); p.dot(15, 15, EY);
+    p.rect(11, 14, 2, 1, SD);
+    if (dead) {
+      for (let k = 0; k < 3; k++) { p.dot(7 + k, 10 + k, EY); p.dot(9 - k, 10 + k, EY); p.dot(14 + k, 10 + k, EY); p.dot(16 - k, 10 + k, EY); }
+      p.rect(10, 16, 4, 2, EY); p.dot(11, 16, MO);
+      for (let x = 3; x < 21; x += 3) p.dot(x, 22, 0);
+      return;
     }
+    if (kind === "grin") {
+      p.rect(7, 12, 4, 1, EY); p.dot(7, 11, EY); p.dot(10, 11, EY); p.rect(13, 12, 4, 1, EY); p.dot(13, 11, EY); p.dot(16, 11, EY);
+      p.rect(7, 15, 10, 3, EY); p.rect(8, 15, 8, 1, WH); p.rect(9, 17, 6, 1, MO);
+      return;
+    }
+    if (kind === "grimace") {
+      p.rect(7, 10, 4, 1, EY); p.rect(13, 10, 4, 1, EY); p.dot(10, 11, EY); p.dot(13, 11, EY);
+      p.rect(7, 12, 4, 2, WH); p.rect(13, 12, 4, 2, WH); p.dot(8, 12, EY); p.dot(15, 12, EY);
+      p.rect(7, 15, 10, 3, EY); p.rect(8, 16, 8, 1, WH); for (const x of [9, 11, 13, 15]) p.dot(x, 16, EY);
+      p.rect(19, 9, 2, 3, BL); p.dot(19, 12, BL);
+      return;
+    }
+    const o = kind === "left" ? -1 : kind === "right" ? 1 : 0;
+    p.rect(7, 10, 4, 1, DK); p.rect(13, 10, 4, 1, DK);
+    p.rect(7, 11, 4, 3, WH); p.rect(13, 11, 4, 3, WH);
+    p.rect(8 + o, 11, 2, 3, EY); p.rect(14 + o, 11, 2, 3, EY);
+    p.rect(10, 16, 4, 1, EY); p.dot(9, 15, SD); p.dot(14, 15, SD);
   });
 }
 
@@ -193,10 +215,13 @@ export function handTex(suit, dark) {
   });
 }
 
-export function bigBombTex() {
-  return tex(30, 32, ["#14141c", "#2a2a38", "#8a8aa0", "#b5703a", "#ffd23c", "#ffffff"], (p) => {
-    p.disc(15, 19, 13, 1); p.disc(12, 16, 8.5, 2); p.disc(9, 12, 3, 3);
-    p.rect(17, 3, 3, 6, 4); p.rect(16, 0, 5, 4, 5); p.rect(17, 1, 2, 2, 6);
+// The held bomb ("weapon" sprite), fuse lit; frame 0/1 flickers the spark.
+export function bigBombTex(frame = 0) {
+  return tex(30, 34, ["#14141c", "#2a2a38", "#8a8aa0", "#b5703a", "#ff7a2a", "#ffd23c", "#ffffff"], (p) => {
+    p.disc(15, 21, 13, 1); p.disc(12, 18, 8.5, 2); p.disc(9, 14, 3, 3);
+    p.rect(16, 6, 4, 4, 2); p.rect(17, 2, 2, 5, 4);
+    if (frame) { p.rect(15, 0, 6, 3, 5); p.dot(14, 1, 6); p.dot(21, 0, 6); p.rect(17, 0, 2, 2, 7); }
+    else { p.rect(16, 0, 4, 3, 6); p.dot(20, 0, 5); p.dot(15, 2, 5); p.dot(17, 1, 7); }
   });
 }
 

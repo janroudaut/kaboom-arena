@@ -243,6 +243,7 @@
   .recap.retro th { font-size: 6px; }
   #recap { display: none; position: absolute; top: max(52px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 4; width: min(92vw, 400px); padding: 10px 14px 8px; border-radius: 12px; background: #0b0b12ea; border: 1px solid #ffffff2a; cursor: pointer; }
   #recap.on { display: block; }
+  #recap.ghost { inset: 56px 0 0; width: auto; transform: none; opacity: 0; }
   #recap small { display: block; margin-top: 4px; text-align: center; color: #fff6; font-size: 10px; }
   #rematchRecap { width: min(92vw, 400px); }
   #rematchRecap:empty { display: none; }
@@ -417,7 +418,7 @@
         <button role="radio" data-gfx="classic">Classic</button>
         <button role="radio" data-gfx="3d">3D</button>
         <button role="radio" data-gfx="dlss" title="RTX enabled. DLSS 6. It's on! Parody. Not affiliated with NVIDIA.">DLSS 6 ✨</button>
-        <button role="radio" data-gfx="fps" title="First-person mode. Bomber Shooter is a nod to the boomer shooter genre. Original art, not affiliated with id Software.">Bomber Shooter</button>
+        <button role="radio" data-gfx="fps" title="Bomberstein 3D: early-90s first-person look, flat floors, chunky walls, a face in the status bar. Parody. Not affiliated with id Software.">Bomber&shy;stein 3D</button>
         <button role="radio" data-gfx="ps2" title="Fony PS2: early-2000s third-person look, 240p, wobbly polygons, fog. Parody. Not affiliated with Sony.">Fony PS2</button>
         <button role="radio" data-gfx="ps3" title="PS3 (Pain Station): late-2000s brown-green grade, way too much bloom, blur on everything. Parody. Not affiliated with Sony.">PS3</button>
       </div>
@@ -589,11 +590,11 @@
       <li><b>Ability</b> E or Left Shift (P1), Right Shift or 0 (P2). In first person it uses the direction you last walked</li>
       <li><b>Pause</b> P or Esc</li>
       <li><b>Sound</b> N mutes or unmutes (settings: effects, music style, voice)</li>
-      <li><b>First person</b> Graphics: Bomber Shooter. ←/→ turn, ↑/↓ walk, , and . strafe, M minimap. In local games only the first player gets this view.</li>
+      <li><b>First person</b> Graphics: Bomberstein 3D. ←/→ turn, ↑/↓ walk, , and . strafe, M minimap. In local games only the first player gets this view.</li>
       <li><b>DLSS 6</b> Graphics: DLSS 6. T toggles it, G or the RTX settings button opens the fake control panel. Parody, not affiliated with NVIDIA.</li>
       <li><b>Fony PS2</b> Graphics: Fony PS2. Third-person chase camera in a 240p early-2000s look; same controls as first person (←/→ turn, ↑/↓ walk, , and . strafe). Walls between you and the camera fade out. In local games only the first player gets the chase camera.</li>
       <li><b>PS3 (Pain Station)</b> Graphics: PS3. Same chase camera with a late-2000s grade, bloom, blur and grain (lighter on phones). Parody. Not affiliated with Sony.</li>
-      <li><b>Note</b> Bomber Shooter is a nod to the boomer shooter genre. Original art, not affiliated with id Software.</li>
+      <li><b>Note</b> Bomberstein 3D. Parody. Not affiliated with id Software.</li>
     </ul>
     <button id="helpDone">Got it</button>
   </div>

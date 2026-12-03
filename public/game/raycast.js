@@ -1,4 +1,4 @@
-// Pure grid raycasting for the first-person view ("Bomber Shooter"). Units are tiles; the ray is origin + t * dir
+// Pure grid raycasting for the first-person view ("Bomberstein 3D"). Units are tiles; the ray is origin + t * dir
 // (dir need not be unit: with dir = camera dir + plane * k, t is the perpendicular distance, so no fisheye).
 
 export const FACES = [[0, -1], [1, 0], [0, 1], [-1, 0]];
