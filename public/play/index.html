@@ -178,8 +178,37 @@
   .seg button[data-gfx="fps"][aria-checked="true"] { background: linear-gradient(135deg, #ff8a1a, #b8321c); }
   .seg button[data-gfx="ps2"][aria-checked="true"] { background: linear-gradient(135deg, #3a4a9a, #1a1f3a); }
   .seg button[data-gfx="ps3"][aria-checked="true"] { background: linear-gradient(135deg, #8a7a3a, #3a3a1a); }
-  .seg button[data-gfx="arcade"] { grid-column: 1 / -1; }
   .seg button[data-gfx="arcade"][aria-checked="true"] { background: linear-gradient(135deg, #e8453c, #6a1d8a); }
+  .seg button[data-gfx="minitel"][aria-checked="true"] { background: linear-gradient(135deg, #8a6a4a, #2a3a8a); }
+  #vtxKeys, #bill[hidden] { display: none; }
+  #game.vtx { --vt: 22px; --vs: clamp(14px, 8vw, 150px); --vb: 64px; padding: var(--vt) var(--vs) var(--vb); background: radial-gradient(ellipse at 50% 40%, #5a4636, #2e241c 70%, #1c1612); }
+  #game.vtx #c { position: relative; z-index: 1; border-radius: 1.2% / 1.4%; box-shadow: 0 0 0 6px #0b0b0b, 0 0 0 14px #6e5a46, 0 0 0 16px #2a2018, 0 0 40px 8px #fff1; }
+  @media (pointer: fine) { #game.vtx #c { filter: blur(.3px) contrast(1.05); } }
+  #game.vtx #vtxKeys { position: absolute; bottom: 12px; left: 0; right: 0; z-index: 7; pointer-events: none; display: flex; justify-content: center; gap: 10px; }
+  #vtxKeys button { pointer-events: auto; }
+  #vtxKeys button, #vtxsplash .keys button { padding: 8px 12px; border: 0; border-radius: 4px; background: linear-gradient(#e4ddd0, #b8ae9c); color: #2a2018; box-shadow: 0 3px #5a4a38; font-size: .55rem; text-transform: uppercase; }
+  #vtxKeys button[data-k="envoi"], #vtxsplash .keys button:last-child { background: linear-gradient(#8fd0a0, #4f9a68); }
+  #bill { width: min(92%, 380px); padding: 12px 14px; background: #000; color: #fff; border: 2px solid #0ff; font: 10px/1.9 var(--pixel); text-align: left; }
+  #bill p { display: flex; justify-content: space-between; gap: 10px; margin: 0; }
+  #bill b { font-weight: 400; white-space: nowrap; }
+  #bill p:last-of-type { color: #ff0; border-top: 2px solid #0ff; margin-top: 4px; padding-top: 4px; }
+  #bill small { display: block; margin-top: 8px; color: #0ff; text-align: right; font-style: italic; }
+  #vtxsplash { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px; background: #1c1612; color: #fff; }
+  #vtxsplash .scr { width: min(92vw, 640px); aspect-ratio: 4 / 3; padding: 3% 4%; background: #000; border-radius: 3% / 4%; box-shadow: 0 0 0 10px #0b0b0b, 0 0 0 20px #6e5a46; font: clamp(8px, 2.2vw, 15px)/1.9 "Press Start 2P", monospace; overflow: hidden; }
+  #vtxsplash p { margin: 0; white-space: pre; min-height: 1.9em; }
+  #vtxsplash .st { color: #fff; } #vtxsplash .w { color: #fff; } #vtxsplash .y { color: #ff0; } #vtxsplash .c { color: #0ff; } #vtxsplash .g { color: #0f0; }
+  #vtxsplash .dh { transform: scaleY(2); transform-origin: 0 0; margin-bottom: 1.9em; }
+  #vtxsplash .box { display: grid; grid-template-columns: repeat(3, 3.2em); gap: .5em; width: max-content; margin: 4% auto 6%; padding: 1em; background: linear-gradient(135deg, #3c7be8, #1a3a8a); border-radius: 6px; box-shadow: 0 6px #0d1d4a; }
+  #vtxsplash .box i { padding: .4em 0; background: #dde; color: #123; font-style: normal; text-align: center; border-radius: 3px; font-size: .8em; }
+  #vtxsplash .box i:last-child { grid-column: 1 / -1; background: #ff0; }
+  #vtxsplash .keys button { flex: none; width: auto; }
+  #vtxsplash .keys { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  #vtxsplash small { color: #b8ae9c; font: 12px/1.5 system-ui, sans-serif; text-align: center; }
+  @media (max-width: 800px), (max-height: 560px) {
+    #game.vtx { --vt: 8px; --vs: 8px; --vb: 8px; }
+    #game.vtx #vtxKeys { display: none; }
+    #game.vtx #c { box-shadow: 0 0 0 3px #0b0b0b, 0 0 0 6px #6e5a46; }
+  }
   #cab { display: none; }
   #arcTxt { position: absolute; top: 14px; left: 16px; display: grid; gap: 8px; font: 14px/1.2 "Press Start 2P", monospace; color: #fff; text-shadow: 2px 2px #000; pointer-events: none; }
   #arcTxt[hidden] { display: none; }
@@ -452,7 +481,7 @@
       <div class="row chips"><button id="create" class="chip">Create a room</button><button id="roomsBtn" class="chip">Public rooms</button></div>
       <div class="row"><input id="joinCode" maxlength="4" placeholder="CODE" size="6" autocomplete="off" aria-label="Room code"><button id="join" class="alt">Join</button></div>
       <div class="label">Graphics</div>
-      <div id="gfx" class="seg wrap" style="--n:3" role="radiogroup" aria-label="Graphics">
+      <div id="gfx" class="seg wrap" style="--n:4" role="radiogroup" aria-label="Graphics">
         <button role="radio" data-gfx="classic">Classic</button>
         <button role="radio" data-gfx="3d">3D</button>
         <button role="radio" data-gfx="dlss" title="RTX enabled. DLSS 6. It's on! Parody. Not affiliated with NVIDIA.">DLSS 6 ✨</button>
@@ -460,6 +489,7 @@
         <button role="radio" data-gfx="ps2" title="Fony PS2: early-2000s third-person look, 240p, wobbly polygons, fog. Parody. Not affiliated with Sony.">Fony PS2</button>
         <button role="radio" data-gfx="ps3" title="PS3 (Pain Station): late-2000s brown-green grade, way too much bloom, blur on everything. Parody. Not affiliated with Sony.">PS3</button>
         <button role="radio" data-gfx="arcade" title="Arcade: the Classic look inside a coin-op cabinet, CRT curve, INSERT COIN and a CONTINUE? countdown. Parody. Not affiliated with any arcade maker.">Arcade</button>
+        <button role="radio" data-gfx="minitel" title="3615 KABOOM: the match as a French Minitel page, mosaic blocks, 8 colours, a per-minute meter and a bill. Parody. Not affiliated with any telecom operator.">3615</button>
       </div>
       <div class="row chips"><button id="helpBtn" class="chip">? How to play</button><button id="settingsBtn" class="chip">⚙ Settings</button></div>
       <button id="installBtn" class="chip" hidden>⬇ Install app</button>
@@ -467,7 +497,7 @@
     </div>
     <div id="msg"></div>
     <div class="hint"><span>P1 WASD/ZQSD + Space</span> · <span>P2 Arrows + Enter</span> · <span>Gamepad</span> · <span>Touch</span></div>
-    <div class="hint"><span>Fan-made tribute to Konami's Bomberman</span> · <span>not affiliated with Konami</span> · <span>DLSS 6 mode: parody, not affiliated with NVIDIA</span> · <span>Fony PS2 and PS3 modes: parody, not affiliated with Sony</span> · <span>Arcade mode: parody, not affiliated with any arcade maker</span> · <a href="https://github.com/janroudaut/kaboom-arena" target="_blank" rel="noopener">Source on GitHub</a> · <a href="/">Visual tour</a></div>
+    <div class="hint"><span>Fan-made tribute to Konami's Bomberman</span> · <span>not affiliated with Konami</span> · <span>DLSS 6 mode: parody, not affiliated with NVIDIA</span> · <span>Fony PS2 and PS3 modes: parody, not affiliated with Sony</span> · <span>Arcade mode: parody, not affiliated with any arcade maker</span> · <span>3615 mode: parody, not affiliated with any telecom operator</span> · <a href="https://github.com/janroudaut/kaboom-arena" target="_blank" rel="noopener">Source on GitHub</a> · <a href="/">Visual tour</a></div>
   </div>
 </div>
 <div id="story" class="screen"></div>
@@ -555,6 +585,7 @@
     <div class="mq"><span class="sign">KAB<i id="cabBulb">O</i>OM ARENA</span><span id="cabHi" class="hi">HI 000000</span></div>
     <div class="cp"><i class="stick"></i><i style="--k:#e8453c"></i><i style="--k:#ffd23c"></i><i style="--k:#3c7be8"></i><span class="fp">FREE PLAY<br><span id="cabCredit"></span></span><i style="--k:#e8453c"></i><i style="--k:#ffd23c"></i><i style="--k:#3c7be8"></i><i class="stick"></i></div>
   </div>
+  <div id="vtxKeys"><button data-k="sommaire" title="Sommaire: back (pause, then menu)">Sommaire</button><button data-k="fin" title="Connexion/Fin: quit the match">Connexion/Fin</button><button data-k="envoi" title="Envoi: confirm (continue, resume, play again)">Envoi</button></div>
   <canvas id="c"></canvas>
   <canvas id="c3" hidden></canvas>
   <canvas id="cf" hidden></canvas>
@@ -565,7 +596,7 @@
   <div id="emoWheel" hidden></div>
   <button id="pauseBtn" hidden aria-label="Pause">⏸</button>
   <button id="quit" aria-label="Quit">✕</button>
-  <div id="rematch" class="overlay"><h2 id="rematchTitle"></h2><div id="rematchRecap" class="recap"></div><div id="rmDaily" class="hint"></div><button id="again" class="btn-main">Play again</button><div class="row" id="rmShare"><button id="rmWatch" class="alt">Watch replay</button><button id="rmLink" class="alt">Share replay</button><button id="rmCard" class="alt">Share card</button></div><div id="rematchWait">Waiting for the host…</div><button id="rematchMenu" class="alt">Back to menu</button></div>
+  <div id="rematch" class="overlay"><h2 id="rematchTitle"></h2><div id="bill" hidden></div><div id="rematchRecap" class="recap"></div><div id="rmDaily" class="hint"></div><button id="again" class="btn-main">Play again</button><div class="row" id="rmShare"><button id="rmWatch" class="alt">Watch replay</button><button id="rmLink" class="alt">Share replay</button><button id="rmCard" class="alt">Share card</button></div><div id="rematchWait">Waiting for the host…</div><button id="rematchMenu" class="alt">Back to menu</button></div>
   <div id="recap" class="recap" role="status"></div>
   <div id="playbar" hidden>
     <div id="rpTime"></div>
@@ -642,6 +673,7 @@
       <li><b>Fony PS2</b> Graphics: Fony PS2. Third-person chase camera in a 240p early-2000s look; same controls as first person (←/→ turn, ↑/↓ walk, , and . strafe). Walls between you and the camera fade out. In local games only the first player gets the chase camera.</li>
       <li><b>PS3 (Pain Station)</b> Graphics: PS3. Same chase camera with a late-2000s grade, bloom, blur and grain (lighter on phones). Parody. Not affiliated with Sony.</li>
       <li><b>Arcade</b> Graphics: Arcade. The Classic look in a coin-op cabinet (thin bezel on phones). The bomb key on the home screen inserts a coin; credits are for show, play is always free. CONTINUE? when you go down in solo: any key skips it. Parody. Not affiliated with any arcade maker.</li>
+      <li><b>3615 KABOOM</b> Graphics: 3615. The match drawn as a 1980s French Minitel page: 40 columns, mosaic blocks, 8 colours, two per character cell. A meter bills the connection by the minute and a bill closes the match (total 0,00 F, thanks to the blue box). Desktop keys: Envoi confirms, Sommaire goes back, Connexion/Fin quits. Parody. Not affiliated with any telecom operator.</li>
       <li><b>Retro filters</b> Settings, Retro filters: CGA, EGA or VGA palette, scanlines and 8-bit sprite flicker, on top of any graphics look (replays too). Flicker never hides you or a bomb about to blow.</li>
       <li><b>Note</b> Bomberstein 3D. Parody. Not affiliated with id Software.</li>
     </ul>

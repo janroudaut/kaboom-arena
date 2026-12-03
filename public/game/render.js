@@ -694,7 +694,7 @@ function callout(c, g) {
   c.restore();
 }
 
-function bubbles(c, g) {
+export function bubbles(c, g) {
   c.font = PIX; c.textAlign = "left";
   for (let i = 0; i < 2; i++) {
     const b = g.bub[i], p = g.s.players[i];
@@ -712,7 +712,7 @@ function bubbles(c, g) {
 
 const look = { k: 1, a: 1 };
 
-function emotes(c, g) {
+export function emotes(c, g) {
   c.textAlign = "center"; c.textBaseline = "middle";
   for (let i = 0; i < 4; i++) {
     const em = g.emo[i], p = g.s.players[i];
@@ -781,6 +781,7 @@ export function draw(c, g) {
 
   c.fillStyle = "#0e0e16"; c.fillRect(0, 0, CW, TOP);
   c.fillStyle = "#2a2a3a"; c.fillRect(0, TOP - 1, CW, 1);
+  if (g.bare) return;
   hud(c, g);
   if (s.cfg?.bombs || s.cfg?.abilities) dock(c, g);
 

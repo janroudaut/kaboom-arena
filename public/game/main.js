@@ -1,6 +1,7 @@
 import { newGame, step, W, T, ABILITIES } from "./sim.js";
 import { think } from "./ai.js";
-import { draw, CW, CH } from "./render.js";
+import { draw, CW, CH, bubbles, emotes } from "./render.js";
+import { createVideotex, bootMinitel, billOf } from "./minitel.js";
 import { createInput, merge, sources, clearBombs, labelOf, pads } from "./input.js";
 import { joinRoom, newCode, cid, listRooms } from "./net.js";
 import { cleanName, displayNames, roomFromSearch, inviteUrl, admit, release, cleanRooms, quickPick } from "./lobby.js";
@@ -76,7 +77,7 @@ function applyLook() {
 }
 motion.addEventListener?.("change", applyLook);
 let gnet = null, lastGrid = null, lastCfg = null, lastFloor, hostRules = DEFAULTS, sentGrid = "", snapCount = 0, rtt = 0, pingTimer = 0;
-const GFX = ["classic", "3d", "dlss", "fps", "ps2", "ps3", "arcade"];
+const GFX = ["classic", "3d", "dlss", "fps", "ps2", "ps3", "arcade", "minitel"];
 const LOOKS = ["ps2", "ps3"];
 let gfx = "classic", r3 = null, rf = null, rr = null, fpsBound = false;
 try { gfx = localStorage.getItem("gfx") || "classic"; } catch {}
@@ -146,6 +147,7 @@ async function applyGfx() {
   if (gfx !== "dlss" || !three) { ui6?.destroy(); ui6 = null; }
   $("game").classList.toggle("arcade", gfx === "arcade");
   $("arcTxt").hidden = gfx !== "arcade";
+  $("game").classList.toggle("vtx", gfx === "minitel");
   setArcade(gfx === "arcade" ? attract : null);
   syncCab();
   fit();
@@ -178,6 +180,20 @@ function arcFrame(g) {
   if (off !== bulb) $("cabBulb").classList.toggle("off", (bulb = off));
 }
 addEventListener("keydown", () => gfx === "arcade" && arcSkip(arc));
+
+// 3615 look: meter start on clock (stops on pause), reset per match; guests rebuild game per snapshot, so it lives here.
+const vtx = createVideotex(draw, (c, g) => { if (g.bub && (g.bub[0] || g.bub[1])) bubbles(c, g); if (g.emo) emotes(c, g); });
+let meter0 = 0, meterEnd = -1;
+// Cosmetic Minitel keys: aliases of the existing buttons, so host, guest, story and replay keep their own rules.
+const vtxKeys = {
+  envoi: () => (game?.rematch && !$("again").hidden ? $("again").click() : paused ? setPause(false) : dismissRecap()),
+  sommaire: () => (game?.rematch ? $("rematchMenu").click() : history.back()),
+  fin: () => $("quit").click(),
+};
+for (const b of $("vtxKeys").children) {
+  b.onpointerdown = (e) => e.preventDefault();
+  b.onclick = () => vtxKeys[b.dataset.k]();
+}
 $("game").addEventListener("pointerdown", () => gfx === "arcade" && arcSkip(arc));
 
 let ui6 = null;
@@ -212,6 +228,7 @@ for (const b of $("gfx").children) {
     gfx = b.dataset.gfx;
     applyGfx().then(() => {
       if (gfx === "dlss" && was !== "dlss" && is3()) dlssUi().then((u) => u.splash());
+      if (gfx === "minitel" && was !== gfx) bootMinitel({ reduced: () => reduced(settings, motion.matches), busy: () => mode === "host" || mode === "guest", sound: (n) => snd.ui(n), start: () => document.querySelector('[data-solo="3"]')?.click() });
       if (gfx === "arcade" && was !== gfx) bootArcade({ reduced: () => reduced(settings, motion.matches), busy: () => mode === "host" || mode === "guest", chime: () => snd.ui("coin") });
       if (LOOKS.includes(gfx) && was !== gfx && is3()) import("./renderretro.js").then((m) => m.bootSplash(gfx, { reduced: () => reduced(settings, motion.matches), busy: () => mode === "host" || mode === "guest", chime: () => snd.ui(`boot${gfx[2]}`) }));
     });
@@ -434,6 +451,7 @@ function startMatch(n, story, storyNames, daily) {
 
 function enterGame(g) {
   const c = g.s.cfg;
+  meter0 = clock;
   syncCab();
   sndGame = true;
   snd.setScene({ kind: "game", theme: c?.theme, mode: c?.mode, boss: !!g.story?.boss, who: g.story?.foe });
@@ -658,6 +676,11 @@ function syncRematch() {
   if (on === rmShown) return;
   rmShown = on;
   $("rematch").classList.toggle("on", on);
+  const bill = $("bill");
+  bill.hidden = !on || gfx !== "minitel";
+  meterEnd = on ? clock - meter0 : -1;
+  if (!on) meter0 = clock;
+  else if (!bill.hidden) bill.replaceChildren(...billOf(meterEnd).map(([k, v]) => { const r = document.createElement("p"); r.append(Object.assign(document.createElement("span"), { textContent: k }), Object.assign(document.createElement("b"), { textContent: v })); return r; }), Object.assign(document.createElement("small"), { textContent: "Farce Telecom" }));
   if (!on) return $("rematchRecap").replaceChildren();
   $("rematchTitle").textContent = game.banner;
   if (settings.recap) fillRecap($("rematchRecap"), game, true);
@@ -1021,7 +1044,11 @@ function loop(now) {
       game.flick = settings.flick && !still;
       if (is3()) r3.draw(game);
       else if (fpsOn()) { if (rf.draw(game)) palette2d($("cf"), settings.pal); }
-      else { draw(ctx, game); if (gfx === "arcade") arcFrame(game); palette2d(canvas, settings.pal); }
+      else {
+        if (gfx === "minitel") vtx.frame(ctx, game, clock, still, meterEnd >= 0 ? meterEnd : clock - meter0);
+        else { draw(ctx, game); if (gfx === "arcade") arcFrame(game); }
+        palette2d(canvas, settings.pal);
+      }
     } catch (err) {
       if (String(err) !== lastErr) console.error((lastErr = String(err)), err);
     }
