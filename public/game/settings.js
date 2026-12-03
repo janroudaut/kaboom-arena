@@ -36,10 +36,11 @@ export const FIELDS = [
   { key: "pal", label: "Palette (CGA 4, EGA 16, VGA 256 colours)", opts: [["off", "Off"], ["cga", "CGA"], ["ega", "EGA"], ["vga", "VGA"]], retro: true },
   { key: "scan", label: "Scanlines", opts: [[false, "Off"], [true, "On"]], retro: true },
   { key: "flick", label: "Sprite flicker (8-bit style)", opts: [[false, "Off"], [true, "On"]], retro: true },
+  { key: "vhs", label: "VHS tape look on replays", opts: ON_OFF, retro: true },
   { key: "offline", label: "Keep the whole game offline", opts: ON_OFF.slice().reverse(), store: true },
 ];
 
-export const DEFAULTS = { bot: "normal", mode: "classic", tiles: "off", chaos: false, bombs: false, abilities: false, rounds: 2, layout: "classic", theme: "grass", powerups: true, sudden: true, teams: false, ff: true, cb: false, reduce: "auto", vibrate: true, rumble: true, intensity: "normal", offline: false, sfx: true, music: "silence", volume: "normal", voice: false, announcer: true, slowmo: true, recap: true, emotes: true, pal: "off", scan: false, flick: false };
+export const DEFAULTS = { bot: "normal", mode: "classic", tiles: "off", chaos: false, bombs: false, abilities: false, rounds: 2, layout: "classic", theme: "grass", powerups: true, sudden: true, teams: false, ff: true, cb: false, reduce: "auto", vibrate: true, rumble: true, intensity: "normal", offline: false, sfx: true, music: "silence", volume: "normal", voice: false, announcer: true, slowmo: true, recap: true, emotes: true, pal: "off", scan: false, flick: false, vhs: true };
 
 export const reduced = (set, system) => (set.reduce === "auto" ? !!system : set.reduce);
 

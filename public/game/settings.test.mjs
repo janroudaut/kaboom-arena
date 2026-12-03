@@ -78,5 +78,8 @@ test("retro filters: off by default, validated, listed in their own group", () =
   assert.deepEqual([DEFAULTS.pal, DEFAULTS.scan, DEFAULTS.flick], ["off", false, false]);
   assert.deepEqual(sanitize({ pal: "ega", scan: true, flick: true }), { ...DEFAULTS, pal: "ega", scan: true, flick: true });
   assert.deepEqual(sanitize({ pal: "c64", scan: 1, flick: "on" }), DEFAULTS);
-  assert.deepEqual(FIELDS.filter((f) => f.retro).map((f) => f.key), ["pal", "scan", "flick"]);
+  assert.deepEqual(FIELDS.filter((f) => f.retro).map((f) => f.key), ["pal", "scan", "flick", "vhs"]);
+  assert.equal(DEFAULTS.vhs, true);
+  assert.equal(sanitize({ vhs: false }).vhs, false);
+  assert.equal(sanitize({ vhs: "no" }).vhs, true);
 });

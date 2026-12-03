@@ -398,6 +398,15 @@
   #rmDaily { white-space: pre-line; color: var(--yellow); font-size: .8rem; line-height: 1.8; }
   #playbar { position: absolute; left: 50%; bottom: max(8px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 4; width: min(96vw, 560px); display: grid; gap: 6px; padding: 8px 10px; border-radius: 12px; background: #0b0b12d0; }
   #playbar[hidden] { display: none; }
+  #vhs { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; font: 700 clamp(16px, 3.4vmin, 30px)/1 ui-monospace, "Courier New", monospace; color: #fff; text-shadow: 2px 0 #f0405a99, -2px 0 #28d8ffaa, 0 0 6px #fff6; }
+  #vhs[hidden] { display: none; }
+  #vhs::before { content: ""; position: absolute; inset: 0; opacity: .13; mix-blend-mode: screen; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='1' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 9 -4'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E") var(--vn, 0) 0 / 180px; }
+  #vhs::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(to bottom, transparent 0 3px, #0003 3px 4px); }
+  #vhs .band { position: absolute; left: 0; right: 0; top: 0; background: linear-gradient(to bottom, transparent, #fff3 40%, #fff4 60%, transparent); backdrop-filter: blur(1.5px) saturate(1.4); }
+  #vhs .lbl { position: absolute; left: 4vmin; top: 124px; }
+  #vhs .stamp { position: absolute; right: 4vmin; bottom: 124px; font-size: .8em; color: #ffe27a; }
+  @media (max-width: 600px) { #vhs .stamp { bottom: 150px; } }
+  #game.vhs canvas { filter: url(#vhsChroma); translate: var(--vj, 0) 0; }
   #playbar .row { align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; } #playbar button { flex: 0 0 auto; min-width: 44px; padding: 8px 10px; }
   #rpTime { font: .6rem var(--pixel); color: #fffc; text-align: center; }
   #rpSeek { width: 100%; min-width: 0; padding: 0; accent-color: var(--yellow); text-transform: none; letter-spacing: 0; height: 22px; background: none; }
@@ -589,6 +598,8 @@
   <canvas id="c"></canvas>
   <canvas id="c3" hidden></canvas>
   <canvas id="cf" hidden></canvas>
+  <div id="vhs" hidden aria-hidden="true"><i class="band"></i><span class="lbl"></span><span class="stamp"></span></div>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="vhsChroma" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/><feOffset in="r" dx="2" result="ro"/><feColorMatrix in="SourceGraphic" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" result="gb"/><feBlend in="ro" in2="gb" mode="screen"/></filter></svg>
   <div id="ping"></div>
   <div id="watch" role="status" hidden></div>
   <div id="emoFeed" role="status"></div>
@@ -675,6 +686,7 @@
       <li><b>Arcade</b> Graphics: Arcade. The Classic look in a coin-op cabinet (thin bezel on phones). The bomb key on the home screen inserts a coin; credits are for show, play is always free. CONTINUE? when you go down in solo: any key skips it. Parody. Not affiliated with any arcade maker.</li>
       <li><b>3615 KABOOM</b> Graphics: 3615. The match drawn as a 1980s French Minitel page: 40 columns, mosaic blocks, 8 colours, two per character cell. A meter bills the connection by the minute and a bill closes the match (total 0,00 F, thanks to the blue box). Desktop keys: Envoi confirms, Sommaire goes back, Connexion/Fin quits. Parody. Not affiliated with any telecom operator.</li>
       <li><b>Retro filters</b> Settings, Retro filters: CGA, EGA or VGA palette, scanlines and 8-bit sprite flicker, on top of any graphics look (replays too). Flicker never hides you or a bomb about to blow.</li>
+      <li><b>VHS replays</b> Replays get a camcorder tape look (PLAY, date stamp, tracking band, colour fringes, shaky pause and scrub) on any graphics look. Settings, Retro filters, VHS replays turns it off.</li>
       <li><b>Note</b> Bomberstein 3D. Parody. Not affiliated with id Software.</li>
     </ul>
     <button id="helpDone">Got it</button>

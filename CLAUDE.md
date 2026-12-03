@@ -137,6 +137,10 @@ Vanilla JS + Canvas in `public/game/` (no build step). A Rails 8 API app only re
 - Scanlines: `#game.scan::after` (z-index 2, `pointer-events: none`), zero per-frame cost.
 - Flicker: each renderer owns a `createFlicker()` and counts only the frames it draws (a shared rAF parity aliases with the 30 fps first-person throttle and would hide the same sprite forever). Even frames hide the extras of any tile row with more than 4 players/bombs/items, rotating; never `g.me` (or every human when `me` is -1) nor a bomb with `t <= 30`. `main.js` sets `game.flick` (off under reduce motion).
 
+## VHS replays (`vhs.js`, `vhsui.js`)
+- Render only: setting `vhs` (On by default, Retro filters group) shows the `#vhs` overlay only in `mode === "replay"` over every look; sim, replay format and goldens untouched. `vhs.js` is pure (`createVhs().step(dt, {paused, speed, still})` returns one reused object: label PLAY/SLOW/fast-forward/PAUSE, cursor blink, band, jitter; `stamp(ts)` camcorder date, `GAG` when `match.ts` is missing; tests in `vhs.test.mjs`). `vhsui.js` writes the DOM only on change; `main.js` steps it from the loop with raw dt (not game clock, which stops on pause), `seekReplay` calls `vhs.seek()`.
+- Chroma fringe is the SVG filter `#vhsChroma` on `#game.vhs canvas` (static, no per-frame work); jitter is the CSS `translate` var `--vj` (not `transform`, which `punch` animates); noise is a CSS tile shifted by `--vn`. Reduce motion: no jitter, drift, noise shift or blink. Sound `tape` on start, play/pause and seek.
+
 ## Bots (`ai.js`)
 - `dangerMap` gives the time before impact per tile (chain reactions included); escapes are timed (`ticksPerTile`, `MARGIN`) and a bomb is only placed if a strict escape exists. Bots anticipate sudden death (`doomed` in `sim.js`).
 - Do not reintroduce "bang-bang" lane re-alignment in the steering: corner sliding in `move` (`sim.js`) handles it.

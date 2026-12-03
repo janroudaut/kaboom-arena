@@ -108,6 +108,7 @@ Everything persists in your browser. Most options apply to solo and local matche
 | Game feel | Announcer banners, slow-mo and hit-stop, round recap, other players' emotes |
 | Sound | Sound effects, music (Auto / Arcade / Epic / Chill / Synthwave / Silence, default Silence), volume, voice announcer (default off) |
 | Retro filters | Palette (Off / CGA 4 colours / EGA 16 / VGA 256 with ordered dither), scanlines, 8-bit sprite flicker. They stack on every graphics look and in replays; client-side only |
+| VHS replays | Replay playback only (on by default, Off in Retro filters): PLAY / PAUSE / fast-forward labels, camcorder date stamp, chroma fringes, noise, drifting tracking band, shaky pause and scrub, tape click. Reduce motion makes it static |
 | Accessibility and feedback | Colour-blind colours, reduce motion (system / on / off), phone vibration, gamepad rumble, intensity |
 | Offline | Keep the whole game offline (downloads every file in the background) |
 
@@ -167,6 +168,7 @@ bundle exec ruby -Itest test/connection_limits_test.rb
 - **Replays** are just recorded inputs plus a seed, so a link or a file replays the exact match, in any renderer, with no server.
 - Renderers: `render.js` (2D), `render3d.js` (Three.js, vendored in `public/game/vendor`, loaded on demand), `renderfps.js` (first person).
 - Retro filters (`retropal.js`, `palettefx.js`) post-process the final frame of whichever renderer is active: one shared GLSL palette function, a CSS scanline overlay, and a pure sprite-flicker selector. Nothing touches the simulation.
+- VHS replays (`vhs.js` pure state, `vhsui.js` DOM): one `#vhs` overlay plus an SVG chroma filter on the canvases, only while a replay runs.
 - The home screen background is a live bot match (`home.js`), throttled to stay cheap.
 - Contributor notes live in `CLAUDE.md`; the tone for new content is in `docs/ART_DIRECTION.md`.
 

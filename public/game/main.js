@@ -28,6 +28,7 @@ import { fps } from "./fpsinput.js";
 import { createSound, browserSpeech } from "./sound.js";
 import { browserEngine } from "./audio.js";
 import { palette2d } from "./palettefx.js";
+import { createVhsUi } from "./vhsui.js";
 
 const $ = (id) => document.getElementById(id);
 const canvas = $("c"), ctx = canvas.getContext("2d");
@@ -270,6 +271,7 @@ function toMenu(msg = "") {
   room = mode = game = rec = rp = rpKeep = null;
   rpSpeed = 1;
   document.body.classList.remove("replaying");
+  vhs.step(0, false);
   playbar.show(false);
   $("rpEnd").classList.remove("on");
   slots = [];
@@ -354,6 +356,7 @@ addEventListener("keydown", (e) => {
   const n = /^Digit([1-8])$/.exec(e.code);
   if (n && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && e.target.tagName !== "INPUT") sendEmote(+n[1] - 1);
 });
+const vhs = createVhsUi();
 let rec = null, rp = null, rpSpeed = 1, rpBack = "menu", rpKeep = null;
 
 function setPause(on) {
@@ -361,7 +364,7 @@ function setPause(on) {
   paused = on;
   snd.setPaused(on);
   $("pause").classList.toggle("on", on && mode !== "replay");
-  if (mode === "replay") dirty = true;
+  if (mode === "replay") { dirty = true; snd.ui("tape"); }
 }
 
 addEventListener("keydown", (e) => {
@@ -1030,7 +1033,7 @@ function loop(now) {
   syncAct();
   syncEmoUi();
   syncRematch();
-  if (mode === "replay") syncReplay();
+  if (mode === "replay") { syncReplay(); vhs.step(raw, settings.vhs, { paused, speed: rpSpeed, still }); }
   if (game && !paused && mode !== "replay") rumble(game);
   if (game && !paused) {
     if (!sndGame) enterGame(game);
@@ -1212,6 +1215,8 @@ function startReplay(match, back = "menu", pb = createPlayback(match), keepable 
   $("pauseBtn").hidden = true;
   document.body.classList.add("replaying");
   playbar.show(true);
+  vhs.start(match.ts);
+  snd.ui("tape");
   enterGame(game);
   show("game");
 }
@@ -1224,6 +1229,8 @@ function seekReplay(T) {
   resetFeel();
   faceReset(s);
   enterGame(game);
+  vhs.seek();
+  snd.ui("tape");
   dirty = true;
 }
 
