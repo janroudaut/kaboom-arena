@@ -204,6 +204,20 @@
   #vtxsplash .keys button { flex: none; width: auto; }
   #vtxsplash .keys { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
   #vtxsplash small { color: #b8ae9c; font: 12px/1.5 system-ui, sans-serif; text-align: center; }
+  .seg button[data-gfx="ascii"] { grid-column: 1 / -1; }
+  .seg button[data-gfx="ascii"][aria-checked="true"] { background: linear-gradient(135deg, #3a3a3a, #000); color: #5f5; }
+  #game.ascii { background: #000; }
+  #game.ascii #c { image-rendering: auto; }
+  #bbs { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 14px; padding: 16px; background: #000; color: #aaa; overflow: auto; }
+  #bbs > * { flex-shrink: 0; }
+  #bbs .scr { width: min(100%, 760px); min-height: min(74vh, 600px); font: clamp(10px, 2.7vw, 15px)/1.55 "DejaVu Sans Mono", Menlo, Consolas, "Liberation Mono", "Courier New", monospace; }
+  #bbs p { margin: 0; min-height: 1.55em; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #bbs .g { color: #5f5; } #bbs .w { color: #aaa; } #bbs .c { color: #5ff; } #bbs .m { color: #f5f; } #bbs .y { color: #ff5; } #bbs .d { color: #555; }
+  #bbs .ban { display: block; width: 100%; max-width: 672px; height: auto; margin: .7em 0; image-rendering: pixelated; }
+  #bbs .door { display: flex; flex-wrap: wrap; gap: 4px 1.6em; margin: .5em 0; }
+  #bbs .door button { flex: none; width: auto; min-width: 0; padding: 2px 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: #fff; font: inherit; font-size: 1em; font-weight: 400; letter-spacing: 0; text-transform: none; transition: none; }
+  #bbs .door button:hover, #bbs .door button:focus-visible { color: #000; background: #aaa; outline: none; }
+  #bbs small { color: #777; font: 12px/1.5 system-ui, sans-serif; text-align: center; }
   @media (max-width: 800px), (max-height: 560px) {
     #game.vtx { --vt: 8px; --vs: 8px; --vb: 8px; }
     #game.vtx #vtxKeys { display: none; }
@@ -499,6 +513,7 @@
         <button role="radio" data-gfx="ps3" title="PS3 (Pain Station): late-2000s brown-green grade, way too much bloom, blur on everything. Parody. Not affiliated with Sony.">PS3</button>
         <button role="radio" data-gfx="arcade" title="Arcade: the Classic look inside a coin-op cabinet, CRT curve, INSERT COIN and a CONTINUE? countdown. Parody. Not affiliated with any arcade maker.">Arcade</button>
         <button role="radio" data-gfx="minitel" title="3615 KABOOM: the match as a French Minitel page, mosaic blocks, 8 colours, a per-minute meter and a bill. Parody. Not affiliated with any telecom operator.">3615</button>
+        <button role="radio" data-gfx="ascii" title="Terminal: the match as a roguelike over a terminal, @ is you, # walls, % bricks, 0 bombs. Dials a BBS first. Parody. Not affiliated with any roguelike or BBS.">Terminal</button>
       </div>
       <div class="row chips"><button id="helpBtn" class="chip">? How to play</button><button id="settingsBtn" class="chip">⚙ Settings</button></div>
       <button id="installBtn" class="chip" hidden>⬇ Install app</button>
@@ -506,7 +521,7 @@
     </div>
     <div id="msg"></div>
     <div class="hint"><span>P1 WASD/ZQSD + Space</span> · <span>P2 Arrows + Enter</span> · <span>Gamepad</span> · <span>Touch</span></div>
-    <div class="hint"><span>Fan-made tribute to Konami's Bomberman</span> · <span>not affiliated with Konami</span> · <span>DLSS 6 mode: parody, not affiliated with NVIDIA</span> · <span>Fony PS2 and PS3 modes: parody, not affiliated with Sony</span> · <span>Arcade mode: parody, not affiliated with any arcade maker</span> · <span>3615 mode: parody, not affiliated with any telecom operator</span> · <a href="https://github.com/janroudaut/kaboom-arena" target="_blank" rel="noopener">Source on GitHub</a> · <a href="/">Visual tour</a></div>
+    <div class="hint"><span>Fan-made tribute to Konami's Bomberman</span> · <span>not affiliated with Konami</span> · <span>DLSS 6 mode: parody, not affiliated with NVIDIA</span> · <span>Fony PS2 and PS3 modes: parody, not affiliated with Sony</span> · <span>Arcade mode: parody, not affiliated with any arcade maker</span> · <span>3615 mode: parody, not affiliated with any telecom operator</span> · <span>Terminal mode: parody, not affiliated with any roguelike or BBS</span> · <a href="https://github.com/janroudaut/kaboom-arena" target="_blank" rel="noopener">Source on GitHub</a> · <a href="/">Visual tour</a></div>
   </div>
 </div>
 <div id="story" class="screen"></div>
@@ -685,6 +700,7 @@
       <li><b>PS3 (Pain Station)</b> Graphics: PS3. Same chase camera with a late-2000s grade, bloom, blur and grain (lighter on phones). Parody. Not affiliated with Sony.</li>
       <li><b>Arcade</b> Graphics: Arcade. The Classic look in a coin-op cabinet (thin bezel on phones). The bomb key on the home screen inserts a coin; credits are for show, play is always free. CONTINUE? when you go down in solo: any key skips it. Parody. Not affiliated with any arcade maker.</li>
       <li><b>3615 KABOOM</b> Graphics: 3615. The match drawn as a 1980s French Minitel page: 40 columns, mosaic blocks, 8 colours, two per character cell. A meter bills the connection by the minute and a bill closes the match (total 0,00 F, thanks to the blue box). Desktop keys: Envoi confirms, Sommaire goes back, Connexion/Fin quits. Parody. Not affiliated with any telecom operator.</li>
+      <li><b>Terminal</b> <span>Graphics: Terminal. The match as a roguelike over a terminal, with a message line on top and your stats below. <code>@</code> you, letters the others (lowercase = bots; digits in colour-blind mode), <code>c</code> cops, <code>z</code> survival enemies, <code>#</code> wall, <code>%</code> brick, <code>.</code> floor, <code>0</code> bomb (<code>o</code> mini, <code>^</code> your mine), <code>* - | +</code> blast. Items: <code>!</code> bomb up, <code>/</code> range, <code>[</code> speed, <code>)</code> kick, <code>?</code> remote, <code>"</code> pass, <code>]</code> shield, <code>&amp;</code> curse, <code>(</code> glove, <code>=</code> punch, <code>{</code> cluster, <code>;</code> mine, <code>}</code> frost. Floor: <code>~</code> ice, <code>&gt;&gt;</code> belt, <code>::</code> spikes, <code>()</code> teleporter, <code>!</code> event target. Modes: yellow floor = hill, <code>[]</code> vault, <code>$</code> cash, <code>_</code> hideout, <code>*</code> next to a player = hot potato. A BBS dials in first (once per session). Parody. Not affiliated with any roguelike or BBS.</span></li>
       <li><b>Retro filters</b> Settings, Retro filters: CGA, EGA or VGA palette, scanlines and 8-bit sprite flicker, on top of any graphics look (replays too). Flicker never hides you or a bomb about to blow.</li>
       <li><b>VHS replays</b> Replays get a camcorder tape look (PLAY, date stamp, tracking band, colour fringes, shaky pause and scrub) on any graphics look. Settings, Retro filters, VHS replays turns it off.</li>
       <li><b>Note</b> Bomberstein 3D. Parody. Not affiliated with id Software.</li>

@@ -2,6 +2,7 @@ import { newGame, step, W, T, ABILITIES } from "./sim.js";
 import { think } from "./ai.js";
 import { draw, CW, CH, bubbles, emotes } from "./render.js";
 import { createVideotex, bootMinitel, billOf } from "./minitel.js";
+import { createTerminal, bootAscii, AW, AH } from "./ascii.js";
 import { createInput, merge, sources, clearBombs, labelOf, pads } from "./input.js";
 import { joinRoom, newCode, cid, listRooms } from "./net.js";
 import { cleanName, displayNames, roomFromSearch, inviteUrl, admit, release, cleanRooms, quickPick } from "./lobby.js";
@@ -53,7 +54,7 @@ let sndGame = false;
 try { snd.setMuted(localStorage.getItem("mute") === "1"); } catch {}
 let feel = {};
 const fd = createDirector();
-let clock = 0, ts = 1, still = false, recapOn = false, recapOff = false;
+let clock = 0, ts = 1, still = false, recapOn = false, recapOff = false, dirty = true;
 const fx = {
   human: (i) => (multi() || (mode === "replay" && game?.me < 0) ? i < humans.length : i === (game?.me ?? 0)),
   announce: true, timeFx: false, punch: false, chat: false, still: false, rand: Math.random,
@@ -78,7 +79,7 @@ function applyLook() {
 }
 motion.addEventListener?.("change", applyLook);
 let gnet = null, lastGrid = null, lastCfg = null, lastFloor, hostRules = DEFAULTS, sentGrid = "", snapCount = 0, rtt = 0, pingTimer = 0;
-const GFX = ["classic", "3d", "dlss", "fps", "ps2", "ps3", "arcade", "minitel"];
+const GFX = ["classic", "3d", "dlss", "fps", "ps2", "ps3", "arcade", "minitel", "ascii"];
 const LOOKS = ["ps2", "ps3"];
 let gfx = "classic", r3 = null, rf = null, rr = null, fpsBound = false;
 try { gfx = localStorage.getItem("gfx") || "classic"; } catch {}
@@ -149,6 +150,7 @@ async function applyGfx() {
   $("game").classList.toggle("arcade", gfx === "arcade");
   $("arcTxt").hidden = gfx !== "arcade";
   $("game").classList.toggle("vtx", gfx === "minitel");
+  $("game").classList.toggle("ascii", gfx === "ascii");
   setArcade(gfx === "arcade" ? attract : null);
   syncCab();
   fit();
@@ -185,6 +187,7 @@ addEventListener("keydown", () => gfx === "arcade" && arcSkip(arc));
 // 3615 look: meter start on clock (stops on pause), reset per match; guests rebuild game per snapshot, so it lives here.
 const vtx = createVideotex(draw, (c, g) => { if (g.bub && (g.bub[0] || g.bub[1])) bubbles(c, g); if (g.emo) emotes(c, g); });
 let meter0 = 0, meterEnd = -1;
+const term = createTerminal();
 // Cosmetic Minitel keys: aliases of the existing buttons, so host, guest, story and replay keep their own rules.
 const vtxKeys = {
   envoi: () => (game?.rematch && !$("again").hidden ? $("again").click() : paused ? setPause(false) : dismissRecap()),
@@ -229,6 +232,7 @@ for (const b of $("gfx").children) {
     gfx = b.dataset.gfx;
     applyGfx().then(() => {
       if (gfx === "dlss" && was !== "dlss" && is3()) dlssUi().then((u) => u.splash());
+      if (gfx === "ascii" && was !== gfx) bootAscii({ reduced: () => reduced(settings, motion.matches), busy: () => mode === "host" || mode === "guest", sound: (n) => snd.ui(n), start: () => document.querySelector('[data-solo="3"]')?.click(), classic: () => document.querySelector('#gfx [data-gfx="classic"]')?.click() });
       if (gfx === "minitel" && was !== gfx) bootMinitel({ reduced: () => reduced(settings, motion.matches), busy: () => mode === "host" || mode === "guest", sound: (n) => snd.ui(n), start: () => document.querySelector('[data-solo="3"]')?.click() });
       if (gfx === "arcade" && was !== gfx) bootArcade({ reduced: () => reduced(settings, motion.matches), busy: () => mode === "host" || mode === "guest", chime: () => snd.ui("coin") });
       if (LOOKS.includes(gfx) && was !== gfx && is3()) import("./renderretro.js").then((m) => m.bootSplash(gfx, { reduced: () => reduced(settings, motion.matches), busy: () => mode === "host" || mode === "guest", chime: () => snd.ui(`boot${gfx[2]}`) }));
@@ -327,7 +331,7 @@ const input = createInput(
   () => setPause(!paused),
 );
 
-let paused = false, dirty = true;
+let paused = false;
 
 let emoOn = false;
 function syncEmoUi() {
@@ -873,12 +877,15 @@ addEventListener("online", online);
 addEventListener("offline", online);
 online();
 
+// The Terminal look has its own aspect and draws text at device resolution, so its backing store follows the CSS size.
 function fit() {
-  const st = getComputedStyle($("game")), px = (k) => parseFloat(st[k]) || 0;
-  const k = Math.min((innerWidth - px("paddingLeft") - px("paddingRight")) / CW, (innerHeight - px("paddingTop") - px("paddingBottom")) / CH);
-  const scale = k >= 2 ? Math.floor(k) : k;
-  canvas.style.width = `${CW * scale}px`;
-  canvas.style.height = `${CH * scale}px`;
+  const st = getComputedStyle($("game")), px = (k) => parseFloat(st[k]) || 0, tl = gfx === "ascii", lw = tl ? AW : CW, lh = tl ? AH : CH;
+  const k = Math.min((innerWidth - px("paddingLeft") - px("paddingRight")) / lw, (innerHeight - px("paddingTop") - px("paddingBottom")) / lh);
+  const scale = k >= 2 ? Math.floor(k) : k, d = tl ? Math.min(3 * scale, (devicePixelRatio || 1) * scale, 2560 / lw) : 1;
+  canvas.style.width = `${lw * scale}px`;
+  canvas.style.height = `${lh * scale}px`;
+  const bw = Math.round(lw * d), bh = Math.round(lh * d);
+  if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; dirty = true; }
 }
 addEventListener("resize", fit);
 fit();
@@ -972,7 +979,7 @@ function syncRecap(g) {
 }
 
 function punch({ x, y }) {
-  if (gfx === "fps" || LOOKS.includes(gfx)) return;
+  if (gfx === "fps" || gfx === "ascii" || LOOKS.includes(gfx)) return;
   if (is3()) return r3.punch(x, y);
   canvas.style.transformOrigin = `${(x / W) * 100}% ${((y * T + 16) / CH) * 100}%`;
   canvas.animate([{ transform: "scale(1)" }, { transform: "scale(1.07)", offset: 0.25 }, { transform: "scale(1)" }], { duration: 600, easing: "ease-out" });
@@ -1048,9 +1055,12 @@ function loop(now) {
       if (is3()) r3.draw(game);
       else if (fpsOn()) { if (rf.draw(game)) palette2d($("cf"), settings.pal); }
       else {
-        if (gfx === "minitel") vtx.frame(ctx, game, clock, still, meterEnd >= 0 ? meterEnd : clock - meter0);
-        else { draw(ctx, game); if (gfx === "arcade") arcFrame(game); }
-        palette2d(canvas, settings.pal);
+        if (gfx === "ascii") { if (term.frame(ctx, game, settings.pal !== "off")) palette2d(canvas, settings.pal); }
+        else {
+          if (gfx === "minitel") vtx.frame(ctx, game, clock, still, meterEnd >= 0 ? meterEnd : clock - meter0);
+          else { draw(ctx, game); if (gfx === "arcade") arcFrame(game); }
+          palette2d(canvas, settings.pal);
+        }
       }
     } catch (err) {
       if (String(err) !== lastErr) console.error((lastErr = String(err)), err);

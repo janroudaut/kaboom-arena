@@ -1,7 +1,7 @@
 import { SFX_INFO, claim } from "./sound.js";
 import { bar, barSeconds, STYLES } from "./music.js";
 
-// Tone: [wave s/t/q/w, Hz from, Hz to, seconds, volume, delay]. Noise: ["n", cutoff from, cutoff to, seconds, volume, delay, "lp"|"bp"|"hp"].
+// Tone: [wave s/t/q/w, Hz from, Hz to, seconds, volume, delay, release] (with a release the tone holds, else it decays). Noise: ["n", cutoff from, cutoff to, seconds, volume, delay, "lp"|"bp"|"hp"].
 // A function recipe takes the caller's parameter (explosion size 0..1) instead of a pitch multiplier.
 const arp = (w, notes, gap, len, v) => notes.map((f, i) => [w, f, f, len, v, i * gap]);
 export const RECIPES = {
@@ -84,6 +84,11 @@ export const RECIPES = {
   mf: [[1100, 1700, 0.1], [900, 1100], [1100, 1300], [700, 900], [900, 1300], [1500, 1700, 0.1]].flatMap(([a, b, d = 0.06], i) => [["s", a, a, d, 0.05, i ? 0.06 + i * 0.1 : 0], ["s", b, b, d, 0.05, i ? 0.06 + i * 0.1 : 0]]),
   v23: [["s", 1300, 1300, 1.25, 0.06]],
   modem: [["s", 390, 390, 1.2, 0.05], ...Array.from({ length: 22 }, (_, i) => ["s", (i * 7) % 3 ? 1300 : 2100, (i * 7) % 3 ? 1300 : 2100, 0.05, 0.035, i * 0.05]), ["n", 1700, 1700, 1.1, 0.03, 0, "bp"]],
+  dialtone: [["s", 350, 350, 0.6, 0.05, 0, 0.02], ["s", 440, 440, 0.6, 0.05, 0, 0.02]],
+  dtmf: [[770, 1336], [770, 1336], [770, 1336], [941, 1336], [697, 1209], [697, 1336], [852, 1336]].flatMap(([lo, hi], i) => [["s", lo, lo, 0.075, 0.05, i * 0.12, 0.01], ["s", hi, hi, 0.075, 0.05, i * 0.12, 0.01]]),
+  answer: [0, 1, 2].map((k) => ["s", 2100, 2100, 0.45, 0.06, k * 0.45 + k / 4200, 0.004]),
+  chirp: Array.from({ length: 18 }, (_, i) => { const f = [1650, 1850, 980, 1180][(i * 5 + (i >> 2)) % 4]; return ["s", f, f, 0.025, 0.05, i * 0.025, 0.005]; }),
+  train: [["s", 1200, 1200, 0.1, 0.05, 0, 0.01], ["s", 2400, 2400, 0.1, 0.05, 0.1, 0.01], ["n", 1800, 1800, 1, 0.08, 0.2, "bp"], ...Array.from({ length: 24 }, (_, i) => { const f = 600 + ((i * 37) % 11) * 230; return ["s", f, f, 0.04, 0.025, 0.2 + i * 0.04, 0.005]; })],
   wave: [["w", 110, 110, 0.5, 0.12], ["w", 165, 165, 0.5, 0.1], ["w", 220, 220, 0.5, 0.1, 0.25], ["w", 330, 330, 0.6, 0.1, 0.25]],
 };
 
@@ -172,7 +177,7 @@ export function createEngine(ctx, { mobile = false, set = setTimeout, clear = cl
     let end = 0;
     for (const [w, a, b, dur, v, delay = 0, kind] of parts) {
       if (w === "n") noise(vg, t + delay, a, b, dur, v, kind);
-      else osc(vg, t + delay, WAVE[w], a * m, b * m, dur, v);
+      else osc(vg, t + delay, WAVE[w], a * m, b * m, dur, v, typeof kind === "number" ? kind : 0);
       end = Math.max(end, delay + dur);
     }
     const voice = { end: t + end + 0.05, prio: info[0], kill: () => vg.gain.setTargetAtTime(0, ctx.currentTime, 0.01) };
