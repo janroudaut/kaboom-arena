@@ -162,6 +162,7 @@ export function sanitize(o) {
     st.run.i = r.i;
     st.run.ct = count(r.ct);
     st.run.lr = count(r.lr);
+    if (Number.isInteger(r.tk) && r.tk > 0) st.run.tk = Math.min(r.tk, 1e8);
     for (const c of CHOICES) if (c.at <= r.i && Number.isInteger(r.p?.[c.id]) && r.p[c.id] >= 0 && r.p[c.id] < c.opts.length) st.run.p[c.id] = r.p[c.id];
   }
   return st;

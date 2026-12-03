@@ -1,4 +1,4 @@
-import { ABILITIES, SLOT_ABILITY } from "./sim.js";
+import { ABILITIES, SLOT_ABILITY, rng } from "./sim.js";
 import { BY_ID } from "./campaign.js";
 import { THEMES, MODE_INFO } from "./look.js";
 
@@ -16,6 +16,8 @@ export function hash(str) {
   return h;
 }
 export const seedOf = (key, round) => hash(`kaboom-daily|${key}|${round}`);
+// Bots draw from this stream in Daily matches, so the server can replay them instead of trusting recorded bot inputs.
+export const botRandOf = (key, round) => rng(hash(`kaboom-daily-bots|${key}|${round}`));
 
 // bots: opponents next to the human. Rounds: first to `win`. A rule never reads the player's settings.
 export const RULES = [

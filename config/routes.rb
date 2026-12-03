@@ -6,6 +6,8 @@ Rails.application.routes.draw do
   get "up" => "rails/health#show", as: :rails_health_check
   get "tour" => redirect("/")
   get "stats" => "stats#show"
+  get "fame" => "fame#show", defaults: { format: :json }
+  post "fame" => "fame#create"
 
   # Defines the root path route ("/")
   # root "posts#index"

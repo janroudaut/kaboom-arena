@@ -369,7 +369,7 @@ export const DIAL_NUMBER = "555-0128";
 export const STEPS = [["dial", 0], ["wait", 1500], ["connect", 4300], ["banner", 4800], ["menu", 5400]];
 export const TYPE_MS = 70;
 export const SYSOP = "PhE!";
-export const MENU = "[K]aboom Arena  [H]all of fame (soon)  [G]oodbye";
+export const MENU = "[K]aboom Arena  [H]all of fame  [G]oodbye";
 export const GREETZ = "greetz: hotcode, neuralien, s0RC3Ry, Wolverine, Larsen, Mikasoft, MosFet, Happy, DheA (wink wink), xs4all.nl, phrack, PhE!";
 export const SIGNOFF = "hack the planet ftw";
 export const DIAL_TEXT = `ATDT ${DIAL_NUMBER}`;
@@ -411,8 +411,8 @@ function drawBanner(cv) {
 }
 
 // Shown once per session after a click on the Terminal button, never online. During the handshake any key or tap
-// jumps to the menu; there, K (or any key) starts a solo match, G goes back to Classic, Esc just closes.
-export function bootAscii({ reduced, busy, sound, start, classic }) {
+// jumps to the menu; there, K (or any key) starts a solo match, H opens the hall of fame, G goes back to Classic, Esc just closes.
+export function bootAscii({ reduced, busy, sound, start, classic, fame }) {
   try { if (sessionStorage.getItem("asciisplash") === "1") return; sessionStorage.setItem("asciisplash", "1"); } catch {}
   if (busy() || document.getElementById("bbs")) return;
   const el = Object.assign(document.createElement("div"), { id: "bbs", tabIndex: -1 });
@@ -446,7 +446,7 @@ export function bootAscii({ reduced, busy, sound, start, classic }) {
     const cv = Object.assign(document.createElement("canvas"), { className: "ban" });
     drawBanner(cv);
     const keys = Object.assign(document.createElement("p"), { className: "door" });
-    keys.append(btn("[K]aboom Arena", start), btn("[H]all of fame (soon)"), btn("[G]oodbye", classic));
+    keys.append(btn("[K]aboom Arena", start), btn("[H]all of fame", fame), btn("[G]oodbye", classic));
     keys.setAttribute("aria-label", MENU);
     scr.replaceChildren(
       line(DIAL_TEXT, "g"), line(CONNECT, "g"), cv,
@@ -461,10 +461,10 @@ export function bootAscii({ reduced, busy, sound, start, classic }) {
     e.stopPropagation();
     const k = e.key.toLowerCase();
     if (!page && k !== "k" && k !== "g") return menu();
-    if (k === "h") return;
     done();
     if (k === "escape") return;
-    if (k === "g") classic();
+    if (k === "h") fame();
+    else if (k === "g") classic();
     else start();
   }
   addEventListener("keydown", onKey, true);

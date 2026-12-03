@@ -1,5 +1,5 @@
 import { newGame, step, W, T, ABILITIES } from "./sim.js";
-import { think } from "./ai.js";
+import { botInput } from "./ai.js";
 import { draw, CW, CH, bubbles, emotes } from "./render.js";
 import { createVideotex, bootMinitel, billOf } from "./minitel.js";
 import { createTerminal, bootAscii, AW, AH } from "./ascii.js";
@@ -13,14 +13,16 @@ import { FIELDS, DEFAULTS, load as loadSettings, save as saveSettings, sanitize,
 import { createHaptics, browserVibrate, browserRumble, observe, vibrationReport } from "./haptics.js";
 import { setStill, setArcade } from "./home.js";
 import { createArcade, coin, attractText, overlay as arcOverlay, drawArcade, skip as arcSkip, hiText, hiOf, bulbOff, creditText, bootArcade } from "./arcade.js";
-import { load as loadDaily } from "./daily.js";
+import { load as loadDaily, botRandOf, dayKey } from "./daily.js";
 import { initHelp, initInstall, watchUpdates } from "./ux.js";
 import { createNav } from "./nav.js";
 import { createStoryUI } from "./storyui.js";
 import { BY_ID, actor } from "./campaign.js";
-import { createRecorder, createPlayback, settle, fragmentOf, unpack, rulesOf, titleOf } from "./replay.js";
+import { createRecorder, createPlayback, settle, fragmentOf, unpack, pack, rulesOf, titleOf } from "./replay.js";
 import { createReplayList, createPlaybar, shareReplay, notify, readFile, ERR } from "./replayui.js";
 import { createDailyUi } from "./dailyui.js";
+import { createFameUi } from "./fameui.js";
+import { load as loadFame, save as saveFame, roundValue, streak as fameStreak } from "./fame.js";
 import { shareCard } from "./sharecard.js";
 import { FACES } from "./raycast.js";
 import { fightLine } from "./story.js";
@@ -36,7 +38,7 @@ const canvas = $("c"), ctx = canvas.getContext("2d");
 canvas.width = CW;
 canvas.height = CH;
 
-const SNAP_EVERY = 2, SEND_EVERY = 2, GRID_EVERY = 60, THINK_EVERY = 6;
+const SNAP_EVERY = 2, SEND_EVERY = 2, GRID_EVERY = 60;
 let mode = null, game = null, room = null, slots = [], inboxes = {}, botMem = {};
 let frame = 0, lastSnap = 0, joinTimer = 0, humans = [];
 let spec = false, hostCid = "", pub = false, allowSpec = true, specN = 0, tries = [];
@@ -165,9 +167,10 @@ function attract(tick, still) {
 }
 function syncCab() {
   if (gfx !== "arcade") return;
-  let hi = 0;
-  try { hi = hiOf(loadDaily(localStorage)); } catch {}
-  $("cabHi").textContent = hiText(hi);
+  let hi = { v: 0, who: "" };
+  try { hi = hiOf(loadDaily(localStorage), loadFame(localStorage)); } catch {}
+  // Initials sit in their own span: phones hide them to keep the marquee on one line.
+  $("cabHi").replaceChildren("HI ", Object.assign(document.createElement("span"), { className: "who", textContent: hi.who ? `${hi.who} ` : "" }), hiText(hi.v).slice(3));
   $("cabCredit").textContent = creditText(arc);
 }
 // Bomb key: coins in the menu (cap 9), and once in game if none was inserted. Credits never gate anything.
@@ -232,7 +235,7 @@ for (const b of $("gfx").children) {
     gfx = b.dataset.gfx;
     applyGfx().then(() => {
       if (gfx === "dlss" && was !== "dlss" && is3()) dlssUi().then((u) => u.splash());
-      if (gfx === "ascii" && was !== gfx) bootAscii({ reduced: () => reduced(settings, motion.matches), busy: () => mode === "host" || mode === "guest", sound: (n) => snd.ui(n), start: () => document.querySelector('[data-solo="3"]')?.click(), classic: () => document.querySelector('#gfx [data-gfx="classic"]')?.click() });
+      if (gfx === "ascii" && was !== gfx) bootAscii({ reduced: () => reduced(settings, motion.matches), busy: () => mode === "host" || mode === "guest", sound: (n) => snd.ui(n), start: () => document.querySelector('[data-solo="3"]')?.click(), classic: () => document.querySelector('#gfx [data-gfx="classic"]')?.click(), fame: () => fameUi.open() });
       if (gfx === "minitel" && was !== gfx) bootMinitel({ reduced: () => reduced(settings, motion.matches), busy: () => mode === "host" || mode === "guest", sound: (n) => snd.ui(n), start: () => document.querySelector('[data-solo="3"]')?.click() });
       if (gfx === "arcade" && was !== gfx) bootArcade({ reduced: () => reduced(settings, motion.matches), busy: () => mode === "host" || mode === "guest", chime: () => snd.ui("coin") });
       if (LOOKS.includes(gfx) && was !== gfx && is3()) import("./renderretro.js").then((m) => m.bootSplash(gfx, { reduced: () => reduced(settings, motion.matches), busy: () => mode === "host" || mode === "guest", chime: () => snd.ui(`boot${gfx[2]}`) }));
@@ -249,13 +252,14 @@ addEventListener("popstate", () => nav.pop());
 function goBack(kind) {
   if (kind === "help") return help?.close();
   if (kind === "dlss") return ui6?.close();
+  if (kind === "initials") return fameUi.close();
   if (mode === "replay") return exitReplay();
   const offline = mode === "solo" || mode === "local" || mode === "story";
   if (cur === "game" && !game?.rematch) {
     if (!offline) return nav.open("screen");
     if (!paused) { setPause(true); return nav.open("screen"); }
   }
-  if (cur === "settings" || cur === "daily" || cur === "replays" || cur === "rooms") return show("menu");
+  if (cur === "settings" || cur === "daily" || cur === "replays" || cur === "rooms" || cur === "fame") return show("menu");
   if (mode === "story" || cur === "story") return leave();
   if (mode === "host") return endMatch();
   toMenu();
@@ -315,6 +319,7 @@ const storyUi = createStoryUI({
   root: $("story"), show: () => show("story"), fight: startStory, home: () => toMenu(), reduced: () => reduced(settings, motion.matches), blip: (id) => snd.blip(id), sfx: (n) => snd.ui(n),
   coopOk: () => !matchMedia("(pointer: coarse)").matches || [...(navigator.getGamepads?.() || [])].some((g) => g?.connected), label: labelOf,
   auto: new URLSearchParams(location.search).get("story") && pickFlag !== null && Number.isInteger(+pickFlag) ? Math.max(0, +pickFlag) : null,
+  cleared: (id, tk, co) => fameUi.offer("story", tk, `${BY_ID[id].name}${co ? " · co-op" : ""}`),
 });
 $("storyBtn").onclick = () => storyUi.open();
 const faceIn = (inp, id) => fps.map(inp, game.s.tick, (game.s.players[id]?.x ?? 0) < (W * T) / 2 ? 1 : 3);
@@ -324,9 +329,9 @@ const input = createInput(
   $("pad"),
   $("bombBtn"),
   $("actBtn"),
-  (name) => (arcPress(), mode === "local-lobby" ? joinLocal(name) : storyUi.claim(name) || dismissRecap() || (name.startsWith("pad") && storyUi.press())),
+  (name) => fameUi.press() || (arcPress(), mode === "local-lobby" ? joinLocal(name) : storyUi.claim(name) || dismissRecap() || (name.startsWith("pad") && storyUi.press())),
   () => {
-    for (const [n, src] of Object.entries(sources)) if (n.startsWith("pad") && (src.dx || src.dy)) storyUi.nav(src.dx, src.dy);
+    for (const [n, src] of Object.entries(sources)) if (n.startsWith("pad") && (src.dx || src.dy)) (fameUi.isOpen() ? fameUi : storyUi).nav(src.dx, src.dy);
   },
   () => setPause(!paused),
 );
@@ -396,11 +401,13 @@ function renderLocalLobby() {
 
 const FAST = new URLSearchParams(location.search).get("story");
 
+let botRand = Math.random;
 function makeGame(n, spec, round = 1) {
   const { opts, theme } = spec ?? roundOpts(settings, n);
   const seed = spec?.seed ? spec.seed(round - 1) : Date.now();
   const s = newGame(n, seed, opts);
   s.cfg.theme = theme;
+  botRand = spec?.rule ? botRandOf(spec.key, round - 1) : Math.random;
   const kill = spec?.fighter || !spec || !FAST ? [] : FAST === "lose" ? spec.heroes ?? [0] : spec.foes ?? [1];
   for (const id of kill) s.players[id].alive = false;
   rec?.begin(s, seed, opts, theme, kill);
@@ -482,7 +489,7 @@ function tick() {
       if (g.over && g.story) {
         const foe = g.story.foes[0], ok = g.scores[0] > g.scores[foe];
         toMenu();
-        return storyUi.result(ok, g.scores[foe]);
+        return storyUi.result(ok, g.scores[foe], g.replay ? g.replay.r.reduce((a, x) => a + x.tk, 0) : 0);
       }
       if (g.over) { g.rematch = true; return; }
       g.banner = "";
@@ -514,9 +521,7 @@ function tick() {
     for (const p of s.players) {
       if (multi() ? p.id < humans.length : p.id === 0) continue;
       if (isBot(p.id)) {
-        if ((s.tick + p.id) % THINK_EVERY === 0) botMem[p.id] = think(s, p.id, Math.random, g.spec ? g.spec.level : settings.bot);
-        inputs[p.id] = { ...botMem[p.id] };
-        if (botMem[p.id]) botMem[p.id].bomb = botMem[p.id].act = false;
+        inputs[p.id] = botInput(s, p.id, botMem, botRand, g.spec ? g.spec.level : settings.bot);
       } else inputs[p.id] = inboxes[p.id].next();
     }
     rec ? rec.step(s, inputs) : step(s, inputs);
@@ -525,6 +530,8 @@ function tick() {
   if (!s.done) return;
   if (replaying) rp.check(s);
   else rec?.end(s);
+  const rv = mode === "solo" && !g.daily ? roundValue(s) : null;
+  if (rv) (g.fame ??= { id: rv.id, v: 0 }).v += rv.v;
   if (settle(g) && rec) g.pending = true;
 }
 
@@ -1142,7 +1149,7 @@ $("vibTest").onclick = () => {
   haptics.fire("test", { phone: true, pads: Object.keys(sources).filter((n) => n.startsWith("pad")) });
   $("vibStatus").textContent = vibrationReport(vibSent);
 };
-addEventListener("keydown", (e) => e.code === "Escape" && document.querySelector("#settings.on, #daily.on, #replays.on, #rooms.on") && show("menu"));
+addEventListener("keydown", (e) => e.code === "Escape" && document.querySelector("#settings.on, #daily.on, #replays.on, #rooms.on, #fame.on") && show("menu"));
 
 // ---- replays, daily challenge ------------------------------------------------------------------------------------------
 
@@ -1158,7 +1165,28 @@ const playbar = createPlaybar({
   next: () => rp.r + 1 < rp.rounds.length && seekReplay(rp.off[rp.r + 1]),
 });
 
-function openDaily() { daily.render(); show("daily"); }
+const fameUi = createFameUi({ storage: store, layer: { open: () => nav.open("initials"), close: () => nav.close("initials") }, onShow: () => show("fame"), sfx: () => snd.ui("blip") });
+$("fameBtn").onclick = () => fameUi.open();
+$("fameBack").onclick = () => show("menu");
+
+function openDaily() {
+  daily.render();
+  show("daily");
+  const key = dayKey(), day = loadDaily(store).days[key];
+  fameUi.board(key).then((top) => {
+    $("dailyWorld").hidden = !top;
+    if (!top) return;
+    const list = top.slice(0, 10);
+    $("dailyTop").replaceChildren(...(list.length ? list : [{ i: "", v: "", x: "Nobody yet today." }]).map((r) => {
+      const li = document.createElement("li");
+      if (!r.i) { li.className = "empty"; li.textContent = r.x; return li; }
+      li.append(...[r.i, r.v, r.x].map((t, k) => Object.assign(document.createElement(k === 2 ? "small" : "span"), { textContent: t, className: k === 1 ? "v" : "" })));
+      return li;
+    }));
+    $("dailySubmit").disabled = !day?.data;
+    $("dailySubmit").onclick = () => fameUi.send(key, day.data, day.best).then(() => cur === "daily" && openDaily());
+  });
+}
 function openReplays() { replays.render(); show("replays"); }
 
 function startDaily(spec) {
@@ -1175,8 +1203,22 @@ async function commit(g) {
   const s = g.s;
   const res = { won: !s.survival && g.scores[0] >= g.win, ticks: m.r.reduce((a, x) => a + x.tk, 0), kills: fd.tracker.total().kills[0] | 0, waves: s.survival?.wave | 0, points: s.hill?.score[0] | 0 };
   replays.add(m).catch(console.error);
-  if (!g.daily) return;
-  g.dailyRes = await daily.submit(g.daily, res, m);
+  if (!g.daily) {
+    if (mode !== "solo") return;
+    const offers = [];
+    if (g.fame) offers.push([g.fame.id, g.fame.v, `${g.n - 1 || "no"} bot${g.n === 2 ? "" : "s"}`]);
+    if (!s.survival) {
+      const st = loadFame(store), ended = fameStreak(st, res.won);
+      saveFame(store, st);
+      if (ended) offers.push(["streak", ended, ""]);
+    }
+    g.offers = offers;
+  } else {
+    g.dailyRes = await daily.submit(g.daily, res, m);
+    const key = g.daily.key, value = g.dailyRes.value, text = (g.uploadText = await pack(m));
+    g.upload = (await fameUi.worldOn()) ? (init) => fameUi.submit(key, init, text, value) : null;
+    g.offers = [["daily", value, g.daily.rule.name, g.upload]];
+  }
   if (game === g) paintRematch();
 }
 
@@ -1187,6 +1229,15 @@ function paintRematch() {
   const d = g.dailyRes;
   $("rmDaily").textContent = d ? `Score ${d.value}${d.better ? " (new best!)" : ` (best ${d.best})`}\n${d.line}\nStreak ${d.streak} day${d.streak === 1 ? "" : "s"} · ${d.tries} ${d.tries === 1 ? "try" : "tries"}` : g.daily ? "Saving your score…" : "";
   $("again").textContent = g.daily ? "Try again" : "Play again";
+  $("rmSubmit").hidden = !g.upload;
+  $("rmSubmit").onclick = () => fameUi.send(g.daily.key, g.uploadText, g.dailyRes.value);
+  if (g.offers?.length) { offerNext(g.offers); g.offers = null; }
+}
+
+// One initials entry at a time: the next table is offered when the previous box closes.
+function offerNext(list) {
+  const [id, v, x, upload] = list.shift() ?? [];
+  if (id) fameUi.offer(id, v, x, upload, () => offerNext(list)).then((shown) => shown || offerNext(list));
 }
 
 const faceReset = (s) => { const p = s.players[Math.max(game?.me ?? 0, 0)]; fps.face = p && p.x < (W * T) / 2 ? 1 : 3; };

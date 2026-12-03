@@ -90,6 +90,16 @@ function escapeAct(s, p, r, t, tm) {
   return false;
 }
 
+export const THINK_EVERY = 6;
+// One bot's input for the coming step, shared by the game loop and the Daily verifier (any drift breaks verification).
+// mem persists across rounds on purpose: a bot keeps its last plan until its next think.
+export function botInput(s, id, mem, rand, level) {
+  if ((s.tick + id) % THINK_EVERY === 0) mem[id] = think(s, id, rand, level);
+  const inp = { ...mem[id] };
+  if (mem[id]) mem[id].bomb = mem[id].act = false;
+  return inp;
+}
+
 export function think(s, id, rand = Math.random, level = "normal") {
   const p = s.players[id];
   if (!p.alive) return {};

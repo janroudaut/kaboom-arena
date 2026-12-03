@@ -67,7 +67,7 @@ function mix(seed) {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
-function rng(seed) {
+export function rng(seed) {
   return () => mix((seed = (seed + 0x6d2b79f5) | 0));
 }
 

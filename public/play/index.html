@@ -250,7 +250,7 @@
   @media (max-width: 800px), (max-height: 560px) {
     #game.arcade { --mq: 44px; --cp: 8px; --sd: 8px; }
     #cab .mq { justify-content: flex-start; gap: 10px; padding-right: 150px; font-size: 12px; }
-    #cab .hi { font-size: 8px; }
+    #cab .hi { font-size: 8px; } #cab .hi .who { display: none; }
     #cab .cp > * { display: none; }
     #arcTxt { top: 8px; left: 8px; gap: 5px; font-size: 8px; }
     #arcTxt span { display: none; }
@@ -270,7 +270,7 @@
   #installBtn[hidden], #iosHint[hidden], #help[hidden], #toast[hidden] { display: none; }
   #settings h3 { margin: 6px 0 -2px; text-align: center; font-size: .9rem; text-transform: uppercase; letter-spacing: .15em; color: var(--yellow); }
   #a11yList .label, #feelList .label, #soundList .label, #retroList .label { text-transform: none; letter-spacing: .02em; font-size: .8rem; }
-  #help { position: fixed; inset: 0; z-index: 20; display: flex; justify-content: safe center; align-items: center; overflow-y: auto; padding: 8px; background: #0b0b12e6; }
+  #help { position: fixed; inset: 0; z-index: 20; display: flex; justify-content: safe center; align-items: center; overflow-y: auto; padding: 8px; background: #0b0b12f5; }
   #help .menu-col { flex: none; width: min(94vw, 460px); gap: 8px; background: #14141f; }
   #help h2 { margin: 0; text-align: center; font-size: 1.4rem; text-transform: uppercase; letter-spacing: .15em; color: var(--yellow); }
   #help ol, #help ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: .9rem; }
@@ -399,9 +399,38 @@
   .dcard p { margin: 0 0 4px; color: #fffc; font-size: .78rem; }
   .dcard dl { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 4px 0 0; font-size: .7rem; font-family: var(--pixel); }
   .dcard dt { color: #fff9; } .dcard dd { margin: 0; text-align: right; color: var(--yellow); }
-  #daily, #replays { overflow-y: auto; justify-content: safe center; }
-  #daily .menu-col, #replays .menu-col { flex: none; width: min(94vw, 460px); margin-block: 12px; }
-  #daily h2, #replays h2 { margin: 0; text-align: center; color: var(--yellow); text-transform: uppercase; letter-spacing: .15em; }
+  #daily, #replays, #fame { overflow-y: auto; justify-content: safe center; }
+  #daily .menu-col, #replays .menu-col, #fame .menu-col { flex: none; width: min(94vw, 460px); margin-block: 12px; }
+  #dailyWorld h3 { margin: 4px 0 6px; font: 10px/1.6 var(--pixel); color: var(--yellow); text-align: center; }
+  #dailyWorld { display: grid; gap: 8px; }
+  #dailyWorld[hidden], #fameDays[hidden] { display: none; }
+  .fame-tabs { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+  .fame-tabs button { flex: 1 1 auto; padding: 7px 8px; font-size: .7rem; }
+  .fame-tabs button[aria-selected="true"], #fameDays button[aria-pressed="true"] { background: var(--yellow); color: var(--ink); }
+  .fame-list { margin: 0; padding: 8px 10px; list-style: none; counter-reset: r; border: 1px solid #fff3; border-radius: 12px; background: #1d1a38; font: 10px/2.2 var(--pixel); }
+  .fame-list li { counter-increment: r; display: grid; grid-template-columns: 3.2em 4em 1fr auto; gap: 6px; align-items: baseline; }
+  .fame-list li::before { content: counter(r) "."; color: #fff9; text-align: right; }
+  .fame-list li .v { text-align: right; color: var(--yellow); }
+  .fame-list li small { font: .7rem/1.4 system-ui, sans-serif; color: #fffa; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fame-list li.me { background: #ffd23c26; outline: 1px solid var(--yellow); }
+  .fame-list li.empty { display: block; font: .8rem/1.6 system-ui, sans-serif; color: #fffa; text-align: center; }
+  .fame-list li.empty::before { content: none; }
+  #fameEntry { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px; background: #0b0b12e6; }
+  #fameEntry[hidden], #feAsk[hidden], #feDone[hidden], #feSubmit[hidden], #rmSubmit[hidden] { display: none; }
+  .fe-box { width: min(94vw, 440px); max-height: 100%; overflow-y: auto; display: grid; gap: 12px; padding: 18px 14px; text-align: center; background: #14141f; border: 1px solid #fff3; border-radius: 14px; }
+  .fe-box h2 { margin: 0; font: 16px/1.5 var(--pixel); color: var(--yellow); }
+  .fe-box p { margin: 0; color: #fffc; }
+  .fe-letters { display: flex; justify-content: center; gap: 14px; }
+  .fe-letters div { display: grid; gap: 4px; width: 64px; }
+  .fe-letters button { width: 100%; min-width: 0; }
+  .fe-box .row { justify-content: center; }
+  .fe-box .row button { flex: 0 1 120px; }
+  .fe-letters b { display: block; width: 100%; padding: 8px 0; font: 34px/1 var(--pixel); color: #fff; border-bottom: 4px solid #fff4; }
+  .fe-letters .on b { color: var(--yellow); border-color: var(--yellow); }
+  .fe-letters button { padding: 4px 0; font-size: .8rem; }
+  .fe-hint { color: #fff9; font-size: .75rem; }
+  #feMsg:empty { display: none; }
+  #daily h2, #replays h2, #fame h2 { margin: 0; text-align: center; color: var(--yellow); text-transform: uppercase; letter-spacing: .15em; }
   #repList { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
   #repList li { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid #fff3; border-radius: 12px; background: #1d1a38; }
   #repList b { display: block; font-size: .72rem; line-height: 1.5; overflow-wrap: anywhere; }
@@ -498,7 +527,7 @@
         <button data-solo="3"><b>3</b><small>bots</small></button>
       </div>
       <button id="local" class="alt">Local · 2–4 players</button>
-      <div class="row chips"><button id="dailyBtn" class="chip">★ Daily</button><button id="replaysBtn" class="chip">▶ Replays</button></div>
+      <div class="row chips"><button id="dailyBtn" class="chip">★ Daily</button><button id="replaysBtn" class="chip">▶ Replays</button><button id="fameBtn" class="chip">♛ Hall of fame</button></div>
       <div class="label">Online</div>
       <button id="quick" class="alt">Quick play</button>
       <div class="row chips"><button id="create" class="chip">Create a room</button><button id="roomsBtn" class="chip">Public rooms</button></div>
@@ -590,8 +619,37 @@
     <button id="dailyPlay" class="btn-main">Play</button>
     <div class="row"><button id="dailyWatch" class="alt">Watch best run</button><button id="dailyLink" class="alt">Share replay</button></div>
     <button id="dailyCardBtn" class="alt">Share score card</button>
+    <div id="dailyWorld" hidden><h3>World board · today</h3><ol id="dailyTop" class="fame-list"></ol><button id="dailySubmit" class="alt">Submit my best run</button></div>
     <div class="hint">A new challenge every day at 00:00 UTC, the same for everybody. Tries are free: only your best score counts. A streak is consecutive days with a finished try.</div>
     <button id="dailyBack" class="alt">Back</button>
+  </div>
+</div>
+<div id="fame" class="screen">
+  <div class="menu-col">
+    <h2>Hall of fame</h2>
+    <div id="fameTabs" class="fame-tabs" role="tablist" aria-label="Tables"></div>
+    <p id="fameNote" class="hint"></p>
+    <ol id="fameList" class="fame-list"></ol>
+    <div id="fameDays" class="row chips" hidden><button data-day="0" class="chip">Today</button><button data-day="1" class="chip">Yesterday</button></div>
+    <div class="hint">Kept on this device: the best 10 of each table. The World board only takes Daily runs, checked by the server, which replays every input.</div>
+    <button id="fameBack" class="alt">Back</button>
+  </div>
+</div>
+<div id="fameEntry" role="dialog" aria-modal="true" aria-labelledby="feTitle" hidden>
+  <div class="fe-box">
+    <h2 id="feTitle"></h2>
+    <p id="feSub"></p>
+    <div id="feAsk">
+      <div class="fe-letters" role="group" aria-label="Your initials"></div>
+      <div class="fe-hint">↑ ↓ change · ← → move · or type A-Z 0-9 . · Enter</div>
+      <div class="row"><button id="feBack" class="alt" aria-label="Previous letter">◀</button><button id="feOk">OK</button></div>
+    </div>
+    <div id="feDone" hidden>
+      <ol id="feList" class="fame-list"></ol>
+      <button id="feSubmit" class="alt" hidden>Submit to the world board</button>
+    </div>
+    <p id="feMsg" role="status"></p>
+    <button id="feClose" class="alt">Skip</button>
   </div>
 </div>
 <div id="replays" class="screen">
@@ -622,7 +680,7 @@
   <div id="emoWheel" hidden></div>
   <button id="pauseBtn" hidden aria-label="Pause">⏸</button>
   <button id="quit" aria-label="Quit">✕</button>
-  <div id="rematch" class="overlay"><h2 id="rematchTitle"></h2><div id="bill" hidden></div><div id="rematchRecap" class="recap"></div><div id="rmDaily" class="hint"></div><button id="again" class="btn-main">Play again</button><div class="row" id="rmShare"><button id="rmWatch" class="alt">Watch replay</button><button id="rmLink" class="alt">Share replay</button><button id="rmCard" class="alt">Share card</button></div><div id="rematchWait">Waiting for the host…</div><button id="rematchMenu" class="alt">Back to menu</button></div>
+  <div id="rematch" class="overlay"><h2 id="rematchTitle"></h2><div id="bill" hidden></div><div id="rematchRecap" class="recap"></div><div id="rmDaily" class="hint"></div><button id="again" class="btn-main">Play again</button><div class="row" id="rmShare"><button id="rmWatch" class="alt">Watch replay</button><button id="rmLink" class="alt">Share replay</button><button id="rmCard" class="alt">Share card</button><button id="rmSubmit" class="alt" hidden>Submit score</button></div><div id="rematchWait">Waiting for the host…</div><button id="rematchMenu" class="alt">Back to menu</button></div>
   <div id="recap" class="recap" role="status"></div>
   <div id="playbar" hidden>
     <div id="rpTime"></div>
@@ -702,6 +760,7 @@
       <li><b>3615 KABOOM</b> Graphics: 3615. The match drawn as a 1980s French Minitel page: 40 columns, mosaic blocks, 8 colours, two per character cell. A meter bills the connection by the minute and a bill closes the match (total 0,00 F, thanks to the blue box). Desktop keys: Envoi confirms, Sommaire goes back, Connexion/Fin quits. Parody. Not affiliated with any telecom operator.</li>
       <li><b>Terminal</b> <span>Graphics: Terminal. The match as a roguelike over a terminal, with a message line on top and your stats below. <code>@</code> you, letters the others (lowercase = bots; digits in colour-blind mode), <code>c</code> cops, <code>z</code> survival enemies, <code>#</code> wall, <code>%</code> brick, <code>.</code> floor, <code>0</code> bomb (<code>o</code> mini, <code>^</code> your mine), <code>* - | +</code> blast. Items: <code>!</code> bomb up, <code>/</code> range, <code>[</code> speed, <code>)</code> kick, <code>?</code> remote, <code>"</code> pass, <code>]</code> shield, <code>&amp;</code> curse, <code>(</code> glove, <code>=</code> punch, <code>{</code> cluster, <code>;</code> mine, <code>}</code> frost. Floor: <code>~</code> ice, <code>&gt;&gt;</code> belt, <code>::</code> spikes, <code>()</code> teleporter, <code>!</code> event target. Modes: yellow floor = hill, <code>[]</code> vault, <code>$</code> cash, <code>_</code> hideout, <code>*</code> next to a player = hot potato. A BBS dials in first (once per session). Parody. Not affiliated with any roguelike or BBS.</span></li>
       <li><b>Retro filters</b> Settings, Retro filters: CGA, EGA or VGA palette, scanlines and 8-bit sprite flicker, on top of any graphics look (replays too). Flicker never hides you or a bomb about to blow.</li>
+      <li><b>Hall of fame</b> Menu, Hall of fame: your best 10 per table on this device (Daily, Survival, Most Wanted, Ka-Bank, Hill, Story clear time, solo win streak). A qualifying result asks for three initials: ↑/↓ or the pad change a letter, ←/→ move, or just type; Enter or a pad button confirms. Daily runs can go to the World board: the server replays every input and keeps its own score.</li>
       <li><b>VHS replays</b> Replays get a camcorder tape look (PLAY, date stamp, tracking band, colour fringes, shaky pause and scrub) on any graphics look. Settings, Retro filters, VHS replays turns it off.</li>
       <li><b>Note</b> Bomberstein 3D. Parody. Not affiliated with id Software.</li>
     </ul>

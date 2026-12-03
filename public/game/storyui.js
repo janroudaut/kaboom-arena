@@ -14,7 +14,7 @@ const SECRETS = ENDINGS.slice(1);
 
 // Static screens: timers only run while text is typing and during the 9..1 continue countdown.
 // `coopOk()` says whether a second input source is plausible, `label(source)` names one, `auto` fast-forwards choices (dev flag).
-export function createStoryUI({ root, show, fight, home, reduced, blip = () => {}, sfx = () => {}, coopOk = () => false, label = String, auto = null }) {
+export function createStoryUI({ root, show, fight, home, reduced, blip = () => {}, sfx = () => {}, coopOk = () => false, label = String, auto = null, cleared = null }) {
   let st = load(store), sel = ROSTER[0].id, view = "", tid = 0, cd = 0, typing = null, texts = [], who = [], after = null, humans = [], armed = null;
   const endType = () => { clearInterval(tid); typing = null; };
   const stop = () => { endType(); clearTimeout(cd); };
@@ -298,12 +298,15 @@ export function createStoryUI({ root, show, fight, home, reduced, blip = () => {
   return {
     open() { st = load(store); sel = st.run?.id ?? sel; humans = []; select(); },
     // ok = the heroes won the fight; lost = rounds the opponents took.
-    result(ok, lostRounds = 0) {
+    // ticks = game time of this fight, summed over the run (retries included) for the hall of fame clear time.
+    result(ok, lostRounds = 0, ticks = 0) {
       const { id, i } = st.run, foe = ladder(id)[i];
+      st.run.tk = Math.min((st.run.tk | 0) + (ticks | 0), 1e8);
       if (!ok) return lost(id, foe);
       const r = st.run, out = advance(st, lostRounds);
       save(store, st);
       won(id, foe, out, out.done ? endingsOf(r) : [], r.co);
+      if (out.done) cleared?.(id, r.tk, r.co);
     },
     nav,
     claim,

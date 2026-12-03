@@ -1,7 +1,7 @@
-const CACHE = "kaboom-v41";
+const CACHE = "kaboom-v42";
 const FILES = [
   "/play/", "/play/index.html", "/manifest.webmanifest", "/icons/icon.svg", "/icons/icon-192.png", "/icons/icon-512.png",
-  "/game/main.js", "/game/nav.js", "/game/home.js", "/game/arcade.js", "/game/minitel.js", "/game/sim.js", "/game/ai.js", "/game/render.js", "/game/input.js", "/game/net.js", "/game/netcode.js", "/game/lobby.js", "/game/emote.js", "/game/look.js", "/game/settings.js", "/game/haptics.js", "/game/ux.js", "/game/campaign.js", "/game/story.js", "/game/storyui.js", "/game/storyart.js", "/game/director.js", "/game/sound.js", "/game/music.js", "/game/audio.js", "/game/replay.js", "/game/replayui.js", "/game/daily.js", "/game/dailyui.js", "/game/sharecard.js", "/game/retropal.js", "/game/palettefx.js", "/game/retrofx.js", "/game/vhs.js", "/game/vhsui.js", "/game/ascii.js",
+  "/game/main.js", "/game/nav.js", "/game/home.js", "/game/arcade.js", "/game/minitel.js", "/game/sim.js", "/game/ai.js", "/game/render.js", "/game/input.js", "/game/net.js", "/game/netcode.js", "/game/lobby.js", "/game/emote.js", "/game/look.js", "/game/settings.js", "/game/haptics.js", "/game/ux.js", "/game/campaign.js", "/game/story.js", "/game/storyui.js", "/game/storyart.js", "/game/director.js", "/game/sound.js", "/game/music.js", "/game/audio.js", "/game/replay.js", "/game/replayui.js", "/game/daily.js", "/game/dailyui.js", "/game/fame.js", "/game/fameui.js", "/game/sharecard.js", "/game/retropal.js", "/game/palettefx.js", "/game/retrofx.js", "/game/vhs.js", "/game/vhsui.js", "/game/ascii.js",
   "/game/vendor/qrcode.mjs", "/game/vendor/press-start-2p.woff2",
   ...["ignatius", "dynamita", "baron", "mama", "dolores", "tony", "fizzle", "kapow", "gunpowder", "vendor-a", "vendor-b", "vendor-c", "vendor-d"].map((id) => `/portraits/${id}.webp`),
   "/game/vendor/actioncable.esm.js", "/game/render3d.js", "/game/dlss6.js", "/game/dlss6ui.js", "/game/fx.js", "/game/raycast.js", "/game/fpsinput.js", "/game/fpstex.js", "/game/fpshud.js", "/game/renderfps.js", "/game/renderretro.js", "/game/vendor/three.module.min.js",
@@ -43,7 +43,7 @@ self.addEventListener("message", (e) => {
 // Network-first: modules always load as one consistent version; cache only serves offline.
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname === "/cable") return;
+  if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname === "/cable" || url.pathname === "/fame.json") return;
   const net = () => fetch(e.request, { cache: "no-cache" }).then((r) => {
     if (r.ok) caches.open(CACHE).then((c) => c.put(e.request, r.clone()));
     return r;

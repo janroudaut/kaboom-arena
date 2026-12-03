@@ -150,7 +150,7 @@ test("splash: typing, then CONNECT, banner and menu; exact sysop tag and greetin
   assert.equal(GREETZ, "greetz: hotcode, neuralien, s0RC3Ry, Wolverine, Larsen, Mikasoft, MosFet, Happy, DheA (wink wink), xs4all.nl, phrack, PhE!");
   assert.equal(SIGNOFF, "hack the planet ftw");
   assert.equal(SYSOP, "PhE!");
-  assert.equal(MENU, "[K]aboom Arena  [H]all of fame (soon)  [G]oodbye");
+  assert.equal(MENU, "[K]aboom Arena  [H]all of fame  [G]oodbye");
   assert.ok(BANNER.every((r) => r.length === BANNER[0].length));
   assert.equal(BANNER_COLS.length, BANNER.length);
 });

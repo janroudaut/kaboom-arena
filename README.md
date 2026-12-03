@@ -47,6 +47,7 @@ Works on desktop, phone and tablet, installable as a PWA, and can keep the whole
 - **Procedural sound**: effects and music synthesised with WebAudio, no audio files. Styles Auto, Arcade, Epic, Chill, Synthwave or Silence (off by default), optional voice announcer, mute with `N`.
 - **Replays**: every finished match is saved (last 10); watch it again in any look, seek and change speed, share a link (`#r=`) or a `.kaboom` file.
 - **Daily challenge**: one seeded challenge per day (UTC) for everybody, best score and streak, shareable score card.
+- **Hall of fame**: arcade tables kept on the device (Daily, Survival, Most Wanted, Ka-Bank, Hill, Story clear time, solo win streak) with three-initials entry, plus a **World board** for the Daily: the server replays the submitted run and keeps its own score.
 - **Online extras**: public rooms and Quick play, spectators, emotes (keys `1`-`8`), invite link and QR code, guest reconnect within 30 s, host-chosen rematch.
 - **Game feel**: announcer banners, hit-stop and slow-mo on the deciding kill, round recap with awards, 3D camera shake.
 - **Accessibility**: colour-blind palette (with player tags), reduce motion, phone vibration and gamepad rumble with intensity.
@@ -157,6 +158,9 @@ Relay tests (Ruby):
 ```sh
 ruby -Itest test/room_registry_test.rb
 bundle exec ruby -Itest test/connection_limits_test.rb
+bundle exec ruby -Itest test/stats_test.rb
+bundle exec ruby -Itest test/fame_test.rb           # world board; one test runs real Node if it is on PATH
+bundle exec ruby -Itest test/fame_endpoint_test.rb  # boots the app in test mode
 ```
 
 ## How it works
@@ -168,6 +172,9 @@ bundle exec ruby -Itest test/connection_limits_test.rb
   is a dumb, hardened relay: server-assigned host, message allow-list per role, size and rate
   limits, per-IP connection caps, a public room list on demand. The host is trusted (it can cheat), by design.
 - **Replays** are just recorded inputs plus a seed, so a link or a file replays the exact match, in any renderer, with no server.
+- **World board** (Daily only): `POST /fame` takes `{date, initials, replay}`; the server runs `bin/verify-daily.mjs`
+  (the same `replay.js` + `sim.js` + `daily.js`) in a sandboxed Node child, re-simulates the run with the day's rules
+  and its own seeded bots, and stores that score, never the client's. `GET /fame.json?date=` returns the top 100.
 - Renderers: `render.js` (2D), `render3d.js` (Three.js, vendored in `public/game/vendor`, loaded on demand), `renderfps.js` (first person).
 - Retro filters (`retropal.js`, `palettefx.js`) post-process the final frame of whichever renderer is active: one shared GLSL palette function, a CSS scanline overlay, and a pure sprite-flicker selector. Nothing touches the simulation.
 - VHS replays (`vhs.js` pure state, `vhsui.js` DOM): one `#vhs` overlay plus an SVG chroma filter on the canvases, only while a replay runs.
@@ -184,6 +191,10 @@ set in `config/environments/production.rb`. The reverse proxy must forward the r
 
 Optional: online-play counters are shown at `/stats`. They live in memory and reset on restart unless
 `STATS_DB` points to a writable SQLite file, e.g. `-e STATS_DB=/data/stats.sqlite3 -v kaboom-data:/data`.
+The Daily World board uses the same file (in memory without `STATS_DB`). It needs `node` (the image ships it); set
+`FAME=0` to turn it off: `/fame` answers 404 and the game hides Submit and the World tab. Only initials and scores are
+stored, never an IP. `FAME_TIMEOUT` (seconds, default 4) caps one verification; runs longer than 5 minutes of play are refused
+whatever the timeout (`Fame::MAX_TICKS`).
 
 ## License
 

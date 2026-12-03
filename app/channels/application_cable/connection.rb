@@ -15,8 +15,8 @@ module ApplicationCable
     identified_by :ip
 
     # One line per refusal, in the format attack-map parses (journald tag "kaboom").
-    def self.refuse(kind, rule, ip)
-      Rails.logger.warn("kaboom refus=#{kind} regle=#{rule} ip=#{ip} chemin=/cable")
+    def self.refuse(kind, rule, ip, path = "/cable")
+      Rails.logger.warn("kaboom refus=#{kind} regle=#{rule} ip=#{ip} chemin=#{path}")
       Stats::LIVE.bump("refused #{rule}")
     end
 

@@ -6,8 +6,11 @@ export const READY_TICKS = 90, CONT_STEP = 450, BLINK = 500;
 const PIX = (n) => `${n}px "Press Start 2P", monospace`;
 
 export const hiText = (n) => `HI ${String(Math.min(999999, Math.max(0, Math.floor(+n) || 0))).padStart(6, "0")}`;
-// Local best from the Daily store (`daily.js` shape). The hall of fame will swap this source, not the marquee.
-export const hiOf = (st) => Object.values(st?.days ?? {}).reduce((m, d) => Math.max(m, +d?.best || 0), 0);
+// Top of the hall of fame Daily table (`fame.js` shape), else the best of the Daily store (`daily.js` shape, no initials).
+export function hiOf(st, fame) {
+  const top = fame?.t?.daily?.[0], best = Object.values(st?.days ?? {}).reduce((m, d) => Math.max(m, +d?.best || 0), 0);
+  return top && top.v >= best ? { v: top.v, who: top.i } : { v: best, who: "" };
+}
 export const blinkOn = (t, still) => still || Math.floor(t / BLINK) % 2 === 0;
 
 export const createArcade = (rand = Math.random) => ({ credits: 0, cont: -1, skip: false, tick: -1, bulb: -1e9, cad: createCadence({ bulb: [7000, 16000] }, 6000, rand) });

@@ -9,8 +9,10 @@ test("hi score: six digits, max of the daily bests, garbage-proof", () => {
   assert.equal(hiText(-5), "HI 000000");
   assert.equal(hiText(1e9), "HI 999999");
   assert.equal(hiText("x"), "HI 000000");
-  assert.equal(hiOf({ days: { a: { best: 120 }, b: { best: 990 }, c: { best: -1 } } }), 990);
-  assert.equal(hiOf(null), 0);
+  assert.deepEqual(hiOf({ days: { a: { best: 120 }, b: { best: 990 }, c: { best: -1 } } }), { v: 990, who: "" });
+  assert.deepEqual(hiOf(null), { v: 0, who: "" });
+  assert.deepEqual(hiOf({ days: { a: { best: 990 } } }, { t: { daily: [{ i: "JAN", v: 990 }] } }), { v: 990, who: "JAN" });
+  assert.deepEqual(hiOf({ days: { a: { best: 991 } } }, { t: { daily: [{ i: "JAN", v: 990 }] } }), { v: 991, who: "" });
 });
 
 test("coins: first press gives CREDIT 1, capped at 9", () => {
