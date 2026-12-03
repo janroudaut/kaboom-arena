@@ -9,7 +9,9 @@ import { createInbox, createGuestNet, packSnap, unpackSnap } from "./netcode.js"
 import { view, setSuits, palette, humansOf, MODE_INFO, EVENT_INFO } from "./look.js";
 import { FIELDS, DEFAULTS, load as loadSettings, save as saveSettings, sanitize, roundOpts, reduced } from "./settings.js";
 import { createHaptics, browserVibrate, browserRumble, observe, vibrationReport } from "./haptics.js";
-import { setStill } from "./home.js";
+import { setStill, setArcade } from "./home.js";
+import { createArcade, coin, attractText, overlay as arcOverlay, drawArcade, skip as arcSkip, hiText, hiOf, bulbOff, creditText, bootArcade } from "./arcade.js";
+import { load as loadDaily } from "./daily.js";
 import { initHelp, initInstall, watchUpdates } from "./ux.js";
 import { createNav } from "./nav.js";
 import { createStoryUI } from "./storyui.js";
@@ -74,7 +76,7 @@ function applyLook() {
 }
 motion.addEventListener?.("change", applyLook);
 let gnet = null, lastGrid = null, lastCfg = null, lastFloor, hostRules = DEFAULTS, sentGrid = "", snapCount = 0, rtt = 0, pingTimer = 0;
-const GFX = ["classic", "3d", "dlss", "fps", "ps2", "ps3"];
+const GFX = ["classic", "3d", "dlss", "fps", "ps2", "ps3", "arcade"];
 const LOOKS = ["ps2", "ps3"];
 let gfx = "classic", r3 = null, rf = null, rr = null, fpsBound = false;
 try { gfx = localStorage.getItem("gfx") || "classic"; } catch {}
@@ -142,7 +144,41 @@ async function applyGfx() {
   rr?.use(three ? gfx : null);
   if (r3) { r3.hud.style.display = three ? "" : "none"; if (three) r3.setDlss(gfx === "dlss"); r3.resize(); }
   if (gfx !== "dlss" || !three) { ui6?.destroy(); ui6 = null; }
+  $("game").classList.toggle("arcade", gfx === "arcade");
+  $("arcTxt").hidden = gfx !== "arcade";
+  setArcade(gfx === "arcade" ? attract : null);
+  syncCab();
+  fit();
 }
+
+const arc = createArcade();
+let bulb = false;
+function attract(tick, still) {
+  const t = attractText(arc.credits, tick, still), el = $("arcCoin");
+  if (t) el.textContent = t;
+  el.style.visibility = t ? "" : "hidden";
+}
+function syncCab() {
+  if (gfx !== "arcade") return;
+  let hi = 0;
+  try { hi = hiOf(loadDaily(localStorage)); } catch {}
+  $("cabHi").textContent = hiText(hi);
+  $("cabCredit").textContent = creditText(arc);
+}
+// Bomb key: coins in the menu (cap 9), and once in game if none was inserted. Credits never gate anything.
+function arcPress() {
+  if (gfx !== "arcade" || !(cur === "menu" || (cur === "game" && !arc.credits)) || !coin(arc)) return;
+  snd.ui("coin");
+  syncCab();
+  setArcade(attract);
+}
+function arcFrame(g) {
+  drawArcade(ctx, arcOverlay(arc, g, clock, mode === "solo"), clock, still);
+  const off = bulbOff(arc, clock, still);
+  if (off !== bulb) $("cabBulb").classList.toggle("off", (bulb = off));
+}
+addEventListener("keydown", () => gfx === "arcade" && arcSkip(arc));
+$("game").addEventListener("pointerdown", () => gfx === "arcade" && arcSkip(arc));
 
 let ui6 = null;
 async function dlssUi() {
@@ -176,6 +212,7 @@ for (const b of $("gfx").children) {
     gfx = b.dataset.gfx;
     applyGfx().then(() => {
       if (gfx === "dlss" && was !== "dlss" && is3()) dlssUi().then((u) => u.splash());
+      if (gfx === "arcade" && was !== gfx) bootArcade({ reduced: () => reduced(settings, motion.matches), busy: () => mode === "host" || mode === "guest", chime: () => snd.ui("coin") });
       if (LOOKS.includes(gfx) && was !== gfx && is3()) import("./renderretro.js").then((m) => m.bootSplash(gfx, { reduced: () => reduced(settings, motion.matches), busy: () => mode === "host" || mode === "guest", chime: () => snd.ui(`boot${gfx[2]}`) }));
     });
   };
@@ -264,7 +301,7 @@ const input = createInput(
   $("pad"),
   $("bombBtn"),
   $("actBtn"),
-  (name) => (mode === "local-lobby" ? joinLocal(name) : storyUi.claim(name) || dismissRecap() || (name.startsWith("pad") && storyUi.press())),
+  (name) => (arcPress(), mode === "local-lobby" ? joinLocal(name) : storyUi.claim(name) || dismissRecap() || (name.startsWith("pad") && storyUi.press())),
   () => {
     for (const [n, src] of Object.entries(sources)) if (n.startsWith("pad") && (src.dx || src.dy)) storyUi.nav(src.dx, src.dy);
   },
@@ -376,6 +413,7 @@ function startMatch(n, story, storyNames, daily) {
   const spec = daily ?? story;
   const kind = story ? "story" : daily ? "daily" : mode === "local" ? "local" : mode === "host" ? "host" : "solo";
   const hm = who.reduce((m, h, i) => (h ? m | (1 << i) : m), 0) & 0xffff;
+  clearBombs();
   rec = createRecorder({ k: kind, n, hm, w: spec ? spec.win : settings.rounds, lv: spec?.level ?? settings.bot, st: story ? { id: story.id, i: story.i, ...(story.co ? { co: 1, al: story.ally } : {}) } : null, dl: daily?.key ?? null, fg: daily?.fighter.id ?? null, ts: Date.now() });
   game = {
     s: makeGame(n, spec), n, scores: Array(n).fill(0), banner: "", wait: 0, over: false, me: multi() ? -1 : 0, win: spec ? spec.win : settings.rounds,
@@ -396,6 +434,7 @@ function startMatch(n, story, storyNames, daily) {
 
 function enterGame(g) {
   const c = g.s.cfg;
+  syncCab();
   sndGame = true;
   snd.setScene({ kind: "game", theme: c?.theme, mode: c?.mode, boss: !!g.story?.boss, who: g.story?.foe });
 }
@@ -809,7 +848,8 @@ addEventListener("offline", online);
 online();
 
 function fit() {
-  const k = Math.min(innerWidth / CW, innerHeight / CH);
+  const st = getComputedStyle($("game")), px = (k) => parseFloat(st[k]) || 0;
+  const k = Math.min((innerWidth - px("paddingLeft") - px("paddingRight")) / CW, (innerHeight - px("paddingTop") - px("paddingBottom")) / CH);
   const scale = k >= 2 ? Math.floor(k) : k;
   canvas.style.width = `${CW * scale}px`;
   canvas.style.height = `${CH * scale}px`;
@@ -981,7 +1021,7 @@ function loop(now) {
       game.flick = settings.flick && !still;
       if (is3()) r3.draw(game);
       else if (fpsOn()) { if (rf.draw(game)) palette2d($("cf"), settings.pal); }
-      else { draw(ctx, game); palette2d(canvas, settings.pal); }
+      else { draw(ctx, game); if (gfx === "arcade") arcFrame(game); palette2d(canvas, settings.pal); }
     } catch (err) {
       if (String(err) !== lastErr) console.error((lastErr = String(err)), err);
     }

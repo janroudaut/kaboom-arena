@@ -17,6 +17,8 @@ Works on desktop, phone and tablet, installable as a PWA, and can keep the whole
 > "Bomberstein 3D" (the first-person mode) is an early-90s parody with original procedural art. Parody. Not affiliated with id Software.
 >
 > "Fony PS2" and "PS3 (Pain Station)" are text-only parodies of console eras: original procedural visuals and sounds, no logos, button glyphs or boot screens. Parody. Not affiliated with Sony.
+>
+> "Arcade" is a text-only parody of 80s/90s coin-op cabinets: cabinet, marquee and CRT drawn in code, no real manufacturer names, logos or cabinet art. Parody. Not affiliated with any arcade maker.
 
 <p align="center">
   <img src="docs/screenshots/menu.webp" width="49%" alt="Home screen with a live bot match behind the menu">
@@ -37,7 +39,7 @@ Works on desktop, phone and tablet, installable as a PWA, and can keep the whole
 - **Game modes**: classic, **King of the Hill** (hold the moving 3x3 zone), **Hot Potato** (pass the fuse), **Survival** (waves of enemies), **Ka-Bank CTF** (crack the central vault, carry the loot to your hideout), **Most Wanted** (grab cash and stars, outrun the police that hunt the most wanted).
 - **Special bombs and abilities** (opt-in): cluster, mine and frost bombs, glove (throw) and punch (knock), plus a second button with one move per fighter (Dash, Blink, Aegis, Vanish, Crack, Overload, Switcheroo, Sweep, Rise).
 - **Story mode**: nine fighters, a family tree of grudges, pre-fight banter, choices that change the next fight, three secret endings, a Story log, and **2-player co-op**.
-- **Six looks**: Classic pixel art (2D canvas), 3D (Three.js), **DLSS 6** (a deliberately over-the-top parody: bloom, reflections, "Neural Faces", fake frame generation, a fake control panel), **Bomberstein 3D**, an early-90s first-person raycaster over the same match (flat floors, chunky walls, a face in the status bar, a stats card after each round), and two console-era parodies with a third-person chase camera: **Fony PS2** (240p, wobbly vertices, swimming textures, 15-bit dither, fog, a memory card that saves your wins) and **PS3 (Pain Station)** (brown-green grade, far too much bloom, blur on everything but you, film grain, trophies and pay-your-respects prompts).
+- **Seven looks**: Classic pixel art (2D canvas), 3D (Three.js), **DLSS 6** (a deliberately over-the-top parody: bloom, reflections, "Neural Faces", fake frame generation, a fake control panel), **Bomberstein 3D**, an early-90s first-person raycaster over the same match (flat floors, chunky walls, a face in the status bar, a stats card after each round), and two console-era parodies with a third-person chase camera: **Fony PS2** (240p, wobbly vertices, swimming textures, 15-bit dither, fog, a memory card that saves your wins) and **PS3 (Pain Station)** (brown-green grade, far too much bloom, blur on everything but you, film grain, trophies and pay-your-respects prompts), plus **Arcade**, the Classic look inside a coin-op cabinet (lit marquee with a high score, side art, control panel, curved CRT, INSERT COIN, PLAYER 1 READY, a CONTINUE? countdown and GAME OVER, all cosmetic and free play).
 - **Procedural sound**: effects and music synthesised with WebAudio, no audio files. Styles Auto, Arcade, Epic, Chill, Synthwave or Silence (off by default), optional voice announcer, mute with `N`.
 - **Replays**: every finished match is saved (last 10); watch it again in any look, seek and change speed, share a link (`#r=`) or a `.kaboom` file.
 - **Daily challenge**: one seeded challenge per day (UTC) for everybody, best score and streak, shareable score card.
@@ -108,7 +110,7 @@ Everything persists in your browser. Most options apply to solo and local matche
 | Offline | Keep the whole game offline (downloads every file in the background) |
 
 The story mode uses fixed rules (first to 2 rounds, sudden death, power-ups, friendly fire) and takes its arena from the opponent.
-Graphics (Classic / 3D / DLSS 6 / Bomberstein 3D / Fony PS2 / PS3) is chosen on the home screen.
+Graphics (Classic / 3D / DLSS 6 / Bomberstein 3D / Fony PS2 / PS3 / Arcade) is chosen on the home screen.
 
 ## Run it locally
 

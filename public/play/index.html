@@ -178,6 +178,42 @@
   .seg button[data-gfx="fps"][aria-checked="true"] { background: linear-gradient(135deg, #ff8a1a, #b8321c); }
   .seg button[data-gfx="ps2"][aria-checked="true"] { background: linear-gradient(135deg, #3a4a9a, #1a1f3a); }
   .seg button[data-gfx="ps3"][aria-checked="true"] { background: linear-gradient(135deg, #8a7a3a, #3a3a1a); }
+  .seg button[data-gfx="arcade"] { grid-column: 1 / -1; }
+  .seg button[data-gfx="arcade"][aria-checked="true"] { background: linear-gradient(135deg, #e8453c, #6a1d8a); }
+  #cab { display: none; }
+  #arcTxt { position: absolute; top: 14px; left: 16px; display: grid; gap: 8px; font: 14px/1.2 "Press Start 2P", monospace; color: #fff; text-shadow: 2px 2px #000; pointer-events: none; }
+  #arcTxt[hidden] { display: none; }
+  #arcTxt b { font-weight: 400; color: #ffd23c; }
+  #arcTxt small { font-size: 9px; color: #9cf; }
+  #game.arcade { --mq: 72px; --cp: 92px; --sd: clamp(14px, 10vw, 170px); padding: var(--mq) var(--sd) var(--cp); background: #07070b; }
+  #game.arcade #cab { display: block; }
+  #game.arcade #c { position: relative; z-index: 1; border-radius: 4% / 5%; box-shadow: 0 0 0 4px #000, 0 0 0 12px #1b1b24, 0 0 48px 8px #4af2ff1c; }
+  @media (pointer: fine) { #game.arcade #c { filter: blur(.35px) saturate(1.2) contrast(1.06); } }
+  #cab > * { position: absolute; pointer-events: none; }
+  #cab .side { top: 0; bottom: 0; width: var(--sd); background: radial-gradient(circle at 50% 34%, #ffd23c 0 9%, #e8453c 9.5% 15%, #0000 15.5%), repeating-linear-gradient(160deg, #0000 0 22px, #ffffff0d 22px 30px), linear-gradient(#4a1f7a, #1c1446 55%, #0b0b12); }
+  #cab .side.l { left: 0; box-shadow: inset -5px 0 #2a2a36, inset -7px 0 #777; }
+  #cab .side.r { right: 0; box-shadow: inset 5px 0 #2a2a36, inset 7px 0 #777; }
+  #cab .mq { top: 0; left: 0; right: 0; height: var(--mq); display: flex; align-items: center; justify-content: center; gap: 4vw; padding: 0 150px; border-bottom: 4px solid #000; background: radial-gradient(ellipse at 50% 60%, #6a2a12 0%, #2a0d0a 60%, #120607 100%); font: 26px/1 "Press Start 2P", monospace; white-space: nowrap; }
+  #cab .sign { color: #fff6d0; text-shadow: 0 0 4px #ffe680, 0 0 14px #ff9a2a, 0 0 30px #e8453c; letter-spacing: .06em; }
+  #cab .sign i { font-style: normal; }
+  #cab .sign i.off { color: #6a4a2a; text-shadow: none; }
+  #cab .hi { font-size: 12px; color: #ff6a5c; text-shadow: 0 0 6px #e8453c; }
+  #cab .cp { bottom: 0; left: 0; right: 0; height: var(--cp); display: flex; align-items: center; justify-content: center; gap: 14px; border-top: 3px solid #000; background: linear-gradient(#3a3a4c, #1d1d29 30%, #121219); font: 10px/1.6 "Press Start 2P", monospace; color: #ffd23c; text-align: center; }
+  #cab .cp i { width: 22px; height: 22px; border-radius: 50%; background: var(--k); box-shadow: inset 0 -4px #0006, 0 3px #000; }
+  #cab .cp .stick { width: 30px; height: 30px; margin: 0 18px; background: radial-gradient(circle at 35% 30%, #ff9a8a, #c8251c 60%); box-shadow: 0 16px 0 -11px #888, 0 22px 0 -6px #000; }
+  #cab .cp .fp { min-width: 9em; margin: 0 2vw; }
+  #cab .cp .fp span { color: #fff; }
+  #game.arcade #rematchTitle::before { content: "GAME OVER"; display: block; margin-bottom: 10px; font: 20px/1.3 "Press Start 2P", monospace; color: #e8453c; }
+  @media (max-width: 800px), (max-height: 560px) {
+    #game.arcade { --mq: 44px; --cp: 8px; --sd: 8px; }
+    #cab .mq { justify-content: flex-start; gap: 10px; padding-right: 150px; font-size: 12px; }
+    #cab .hi { font-size: 8px; }
+    #cab .cp > * { display: none; }
+    #arcTxt { top: 8px; left: 8px; gap: 5px; font-size: 8px; }
+    #arcTxt span { display: none; }
+    #arcTxt small { font-size: 6px; }
+  }
+  @media (max-width: 370px) { #cab .hi { display: none; } }
   #settings { overflow-y: auto; justify-content: safe center; }
   #settings .menu-col { flex: none; width: min(94vw, 460px); margin-block: 12px; }
   #settings h2 { margin: 0; text-align: center; font-size: 1.4rem; text-transform: uppercase; letter-spacing: .15em; color: var(--yellow); }
@@ -387,6 +423,7 @@
 <body>
 <div id="menu" class="screen on">
   <canvas id="attract" aria-hidden="true"></canvas>
+  <div id="arcTxt" aria-hidden="true" hidden><b id="arcCoin">INSERT COIN</b><span>FREE PLAY</span><small>© 199X KABOOM WORKS</small></div>
   <div class="hero">
     <div class="logo-wrap">
       <svg class="bomb" viewBox="0 0 64 70" aria-hidden="true">
@@ -422,6 +459,7 @@
         <button role="radio" data-gfx="fps" title="Bomberstein 3D: early-90s first-person look, flat floors, chunky walls, a face in the status bar. Parody. Not affiliated with id Software.">Bomber&shy;stein 3D</button>
         <button role="radio" data-gfx="ps2" title="Fony PS2: early-2000s third-person look, 240p, wobbly polygons, fog. Parody. Not affiliated with Sony.">Fony PS2</button>
         <button role="radio" data-gfx="ps3" title="PS3 (Pain Station): late-2000s brown-green grade, way too much bloom, blur on everything. Parody. Not affiliated with Sony.">PS3</button>
+        <button role="radio" data-gfx="arcade" title="Arcade: the Classic look inside a coin-op cabinet, CRT curve, INSERT COIN and a CONTINUE? countdown. Parody. Not affiliated with any arcade maker.">Arcade</button>
       </div>
       <div class="row chips"><button id="helpBtn" class="chip">? How to play</button><button id="settingsBtn" class="chip">⚙ Settings</button></div>
       <button id="installBtn" class="chip" hidden>⬇ Install app</button>
@@ -429,7 +467,7 @@
     </div>
     <div id="msg"></div>
     <div class="hint"><span>P1 WASD/ZQSD + Space</span> · <span>P2 Arrows + Enter</span> · <span>Gamepad</span> · <span>Touch</span></div>
-    <div class="hint"><span>Fan-made tribute to Konami's Bomberman</span> · <span>not affiliated with Konami</span> · <span>DLSS 6 mode: parody, not affiliated with NVIDIA</span> · <span>Fony PS2 and PS3 modes: parody, not affiliated with Sony</span> · <a href="https://github.com/janroudaut/kaboom-arena" target="_blank" rel="noopener">Source on GitHub</a> · <a href="/">Visual tour</a></div>
+    <div class="hint"><span>Fan-made tribute to Konami's Bomberman</span> · <span>not affiliated with Konami</span> · <span>DLSS 6 mode: parody, not affiliated with NVIDIA</span> · <span>Fony PS2 and PS3 modes: parody, not affiliated with Sony</span> · <span>Arcade mode: parody, not affiliated with any arcade maker</span> · <a href="https://github.com/janroudaut/kaboom-arena" target="_blank" rel="noopener">Source on GitHub</a> · <a href="/">Visual tour</a></div>
   </div>
 </div>
 <div id="story" class="screen"></div>
@@ -512,6 +550,11 @@
   </div>
 </div>
 <div id="game" class="screen">
+  <div id="cab" aria-hidden="true">
+    <div class="side l"></div><div class="side r"></div>
+    <div class="mq"><span class="sign">KAB<i id="cabBulb">O</i>OM ARENA</span><span id="cabHi" class="hi">HI 000000</span></div>
+    <div class="cp"><i class="stick"></i><i style="--k:#e8453c"></i><i style="--k:#ffd23c"></i><i style="--k:#3c7be8"></i><span class="fp">FREE PLAY<br><span id="cabCredit"></span></span><i style="--k:#e8453c"></i><i style="--k:#ffd23c"></i><i style="--k:#3c7be8"></i><i class="stick"></i></div>
+  </div>
   <canvas id="c"></canvas>
   <canvas id="c3" hidden></canvas>
   <canvas id="cf" hidden></canvas>
@@ -598,6 +641,7 @@
       <li><b>DLSS 6</b> Graphics: DLSS 6. T toggles it, G or the RTX settings button opens the fake control panel. Parody, not affiliated with NVIDIA.</li>
       <li><b>Fony PS2</b> Graphics: Fony PS2. Third-person chase camera in a 240p early-2000s look; same controls as first person (←/→ turn, ↑/↓ walk, , and . strafe). Walls between you and the camera fade out. In local games only the first player gets the chase camera.</li>
       <li><b>PS3 (Pain Station)</b> Graphics: PS3. Same chase camera with a late-2000s grade, bloom, blur and grain (lighter on phones). Parody. Not affiliated with Sony.</li>
+      <li><b>Arcade</b> Graphics: Arcade. The Classic look in a coin-op cabinet (thin bezel on phones). The bomb key on the home screen inserts a coin; credits are for show, play is always free. CONTINUE? when you go down in solo: any key skips it. Parody. Not affiliated with any arcade maker.</li>
       <li><b>Retro filters</b> Settings, Retro filters: CGA, EGA or VGA palette, scanlines and 8-bit sprite flicker, on top of any graphics look (replays too). Flicker never hides you or a bomb about to blow.</li>
       <li><b>Note</b> Bomberstein 3D. Parody. Not affiliated with id Software.</li>
     </ul>

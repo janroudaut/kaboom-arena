@@ -10,7 +10,7 @@ view.height = CH - TOP;
 const vctx = view.getContext("2d");
 const buf = Object.assign(document.createElement("canvas"), { width: CW, height: CH });
 const bctx = buf.getContext("2d");
-let still = false, raf = 0;
+let still = false, raf = 0, onPaint = null;
 
 const FRAME_MS = matchMedia("(pointer: coarse)").matches ? 125 : 83;
 let g, mem, acc = 0, last = performance.now(), restartAt = 0, drawnAt = 0;
@@ -43,14 +43,25 @@ function tick(now) {
     }
     if (now - drawnAt >= FRAME_MS) {
       drawnAt = now;
-      draw(bctx, g, false);
-      vctx.drawImage(buf, 0, TOP, CW, CH - TOP, 0, 0, CW, CH - TOP);
-      vctx.fillStyle = "#000a";
-      vctx.fillRect(0, 0, CW, CH - TOP);
+      paint();
     }
   }
   last = now;
   if (!still) raf = requestAnimationFrame(tick);
+}
+
+function paint() {
+  draw(bctx, g, false);
+  vctx.drawImage(buf, 0, TOP, CW, CH - TOP, 0, 0, CW, CH - TOP);
+  vctx.fillStyle = "#000a";
+  vctx.fillRect(0, 0, CW, CH - TOP);
+  onPaint?.(g.s.tick, still);
+}
+
+// Arcade look: fn(tick, still) runs after each attract frame (INSERT COIN blink); null turns it off.
+export function setArcade(fn) {
+  onPaint = fn;
+  if (still) paint();
 }
 
 export function setStill(on) {
