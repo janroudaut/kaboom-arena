@@ -8,6 +8,7 @@ Rails.application.routes.draw do
   get "stats" => "stats#show"
   get "fame" => "fame#show", defaults: { format: :json }
   post "fame" => "fame#create"
+  get "m/:kind/:mode/:gfx" => ->(_env) { [204, {}, []] }
 
   # Defines the root path route ("/")
   # root "posts#index"

@@ -438,6 +438,9 @@ function startStory(spec) {
   startMatch(cast.length, Object.keys(extra).length ? { ...spec, opts: { ...spec.opts, ...extra } } : spec, cast.map((c) => c.name));
 }
 
+// Logged by the reverse proxy only (the owner's trend stats): no body, no cookie, nothing stored here.
+const ping = (kind, m) => fetch(`/m/${kind}/${encodeURIComponent(m)}/${gfx}`, { cache: "no-store", keepalive: true }).catch(() => {});
+
 function startMatch(n, story, storyNames, daily) {
   const labels = mode === "local" || settings.cb ? PNUM : undefined;
   const who = multi() ? humans.map(() => true) : mode === "host" ? slots.map(Boolean) : [true];
@@ -445,6 +448,7 @@ function startMatch(n, story, storyNames, daily) {
   const kind = story ? "story" : daily ? "daily" : mode === "local" ? "local" : mode === "host" ? "host" : "solo";
   const hm = who.reduce((m, h, i) => (h ? m | (1 << i) : m), 0) & 0xffff;
   clearBombs();
+  ping(kind, story ? "story" : daily ? "daily" : settings.mode);
   rec = createRecorder({ k: kind, n, hm, w: spec ? spec.win : settings.rounds, lv: spec?.level ?? settings.bot, st: story ? { id: story.id, i: story.i, ...(story.co ? { co: 1, al: story.ally } : {}) } : null, dl: daily?.key ?? null, fg: daily?.fighter.id ?? null, ts: Date.now() });
   game = {
     s: makeGame(n, spec), n, scores: Array(n).fill(0), banner: "", wait: 0, over: false, me: multi() ? -1 : 0, win: spec ? spec.win : settings.rounds,
@@ -1257,6 +1261,7 @@ function startReplay(match, back = "menu", pb = createPlayback(match), keepable 
   rpBack = back;
   rpKeep = keepable;
   mode = "replay";
+  ping("replay", "replay");
   clearBombs();
   if (st) setSuits(st.cast.map((c) => actor(c).color));
   else if (match.fg) setSuits([BY_ID[match.fg].color]);
