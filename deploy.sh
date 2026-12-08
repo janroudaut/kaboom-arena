@@ -28,7 +28,7 @@ docker run -d --name kaboom-web --restart unless-stopped --network kamal \
 
 docker exec kamal-proxy kamal-proxy deploy kaboom \
   --target kaboom-web:3117 --host $HOST \
-  --health-check-path /up --tls
+  --health-check-path /up --tls --log-request-header Referer
 
 docker exec kamal-proxy kamal-proxy list
 REMOTE_SCRIPT
