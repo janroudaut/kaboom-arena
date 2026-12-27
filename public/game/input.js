@@ -108,7 +108,10 @@ export function createInput(pad, bombBtn, actBtn, onPress, onChange, onPause) {
       if (startBtn && !prev[name].start) onPause?.();
       prev[name].start = startBtn;
     }
-    for (const n of Object.keys(sources)) if (n.startsWith("pad") && !live.has(n)) delete sources[n];
+    for (const n of Object.keys(sources)) if (n.startsWith("pad") && !live.has(n)) {
+      delete sources[n];
+      delete prev[n];
+    }
   }
   return { poll };
 }
